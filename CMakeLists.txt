@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 cmake_minimum_required(VERSION 3.20)
-project(YaST VERSION 24.0.146LANGUAGES C)
+project(YaST VERSION 24.0.146 LANGUAGES C)
 
 # Default build type for single-config generators only.
 if (NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
@@ -117,6 +117,7 @@ add_executable(yast
 	src/app/player.c
 	src/app/search.c
 	src/app/search-handler.c
+	src/app/shortlist.c
 	src/app/ui.c
 	src/app/callbacks/best-eleven.c
 	src/app/callbacks/club-search.c

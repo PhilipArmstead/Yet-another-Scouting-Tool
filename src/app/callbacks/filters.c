@@ -180,6 +180,10 @@ void callbacks_updateFilterTags(void) {
 		}
 	}
 
+	if (options.filterMask & FILTER_HAS_SHORTLIST) {
+		ui_createCheckFilterTag("Shortlisted", gameContext.checkboxes.shortlisted);
+	}
+
 	if (!options.filterMask && gameContext.searchResults != NULL && vector_length(gameContext.searchResults->data) > 0) {
 		ui_createFilterTag("Showing: all", NULL);
 	}

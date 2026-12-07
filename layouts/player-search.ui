@@ -580,6 +580,12 @@ SPDX-License-Identifier: GPL-3.0-or-later -->
 									</object>
 								</child>
 								<child>
+									<object class="GtkCheckButton" id="checkbox:shortlisted">
+										<property name="label">Shortlisted only</property>
+										<signal name="toggled" handler="callbacks_onPositionToggled"/>
+									</object>
+								</child>
+								<child>
 									<object class="GtkButton" id="button:clear-filters">
 										<property name="label">Clear filters</property>
 										<signal name="clicked" handler="callbacks_onFiltersClear"/>

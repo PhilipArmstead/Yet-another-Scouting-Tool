@@ -67,6 +67,22 @@
 #define PEOPLE_LIST_PTR_OFFSET_3 0x08
 // Jump to PEOPLE_LIST_PTR_OFFSET_3 * index to get the person address
 
+// Shortlists hang off the local human manager:
+// [base + CLIENT_PTR_BASE] + CLIENT_OFFSET_CLIENT_HUMAN -> CLIENT_HUMAN, whose person row ID indexes the people list.
+// That person is the HUMAN_NON_PLAYER's virtual base, so the human object starts HUMAN_OFFSET_FROM_PERSON before it.
+#define CLIENT_PTR_BASE 0x06364FE0
+#define CLIENT_OFFSET_CLIENT_HUMAN 0x158
+#define CLIENT_HUMAN_OFFSET_PERSON_ROW_ID 0x28
+#define HUMAN_OFFSET_FROM_PERSON (-0x450)
+// (0x00 from here is start, 0x08 from here is end) of SHORTLIST pointers
+#define HUMAN_OFFSET_SHORTLISTS 0x210
+// One byte: 0 = a user shortlist; other values are lists the game keeps for itself
+#define SHORTLIST_OFFSET_TYPE 0x24
+// (0x00 from here is start, 0x08 from here is end) of entry pointers; each entry's first qword is the person
+#define SHORTLIST_OFFSET_ENTRIES 0xC0
+#define SHORTLIST_ENTRY_OFFSET_PERSON 0x00
+#define SHORTLIST_MAX_ENTRIES 10000
+
 #define TEAM_LIST_PTR_BASE 0x0642ED68
 #define TEAM_LIST_PTR_OFFSET_1 0x80
 #define TEAM_LIST_PTR_OFFSET_2 0x00

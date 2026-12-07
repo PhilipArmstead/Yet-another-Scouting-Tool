@@ -3,6 +3,7 @@
 
 #include "search.h"
 #include "app/mocks.h"
+#include "app/shortlist.h"
 #include "core/logger.h"
 #include "helpers/vector-shared-pointer.h"
 #include "helpers/vector.h"
@@ -10,6 +11,12 @@
 
 
 extern GameContext gameContext;
+
+static int compareUids(const void *a, const void *b) {
+	const uint32_t x = *(const uint32_t*)a;
+	const uint32_t y = *(const uint32_t*)b;
+	return (x > y) - (x < y);
+}
 
 // TODO: multithread this
 void search_findPlayers(void) {
@@ -20,9 +27,20 @@ void search_findPlayers(void) {
 	uint32_t *playerIds = NULL;
 	const FilterOptions options = gameContext.filterOptions;
 
+	// Read live: the shortlist changes in-game without anything else in the save moving on
+	uint32_t *shortlistUids = options.filterMask & FILTER_HAS_SHORTLIST ? shortlist_readPlayerUids() : NULL;
+	const size_t shortlistCount = vector_length(shortlistUids);
+
 	for (uint32_t i = 0; i < gameContext.playerCount; ++i) {
 #ifndef PLAYER_BY_ID
 		const Player *player = &gameContext.players[i];
+
+		if (
+			options.filterMask & FILTER_HAS_SHORTLIST &&
+			bsearch(&player->uid, shortlistUids, shortlistCount, sizeof(*shortlistUids), compareUids) == NULL
+		) {
+			continue;
+		}
 
 		if (
 			(options.filterMask & FILTER_HAS_MIN_CA && player->ca < options.minCA) ||
@@ -112,6 +130,8 @@ void search_findPlayers(void) {
 
 		vector_push(playerIds, i);
 	}
+
+	vector_free(shortlistUids);
 
 	sharedPointer_unref(gameContext.searchResults);
 	gameContext.searchResults = sharedPointer_new(playerIds);

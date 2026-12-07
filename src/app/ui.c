@@ -91,6 +91,7 @@ void ui_init(GtkApplication *app) {
 	check->positionAMC = GTK_CHECK_BUTTON(gtk_builder_get_object(b, "checkbox:position:amc"));
 	check->positionAMR = GTK_CHECK_BUTTON(gtk_builder_get_object(b, "checkbox:position:amr"));
 	check->positionST = GTK_CHECK_BUTTON(gtk_builder_get_object(b, "checkbox:position:st"));
+	check->shortlisted = GTK_CHECK_BUTTON(gtk_builder_get_object(b, "checkbox:shortlisted"));
 
 	ui_presentWindow(context);
 }
@@ -304,11 +305,15 @@ void ui_createNationalityFilterTag(const char *name, GtkEditable *buffer) {
 	gtk_widget_set_name(tag.label, "tag:nationality");
 }
 
+void ui_createCheckFilterTag(const char *text, GtkCheckButton *button) {
+	const FilterTag tag = createFilterTag(text, true);
+	g_signal_connect(tag.closeButton, "clicked", G_CALLBACK(onPositionFilterTagClick), button);
+}
+
 void ui_createPositionFilterTag(const char *name, GtkCheckButton *button) {
 	char textBuffer[16] = {0};
 	snprintf(textBuffer, sizeof(textBuffer), "Pos: %s", name);
-	const FilterTag tag = createFilterTag(textBuffer, true);
-	g_signal_connect(tag.closeButton, "clicked", G_CALLBACK(onPositionFilterTagClick), button);
+	ui_createCheckFilterTag(textBuffer, button);
 }
 
 void ui_clearFilterTags(void) {

@@ -5,7 +5,6 @@ TODO
 	- 🚩 Add contract details
 - To player search
 	- ⭐ Search player names
-	- ⭐ Pull players from in-game shortlist
 	- Search for asking/guide price/wage
 	- Show date on which a player will return from injury
 - Club search

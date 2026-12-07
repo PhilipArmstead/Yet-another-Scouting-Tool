@@ -62,6 +62,10 @@ void searchHandler_cacheFilters(void) {
 		options->filterMask |= FILTER_HAS_POSITION;
 	}
 
+	if (gtk_check_button_get_active(checks->shortlisted)) {
+		options->filterMask |= FILTER_HAS_SHORTLIST;
+	}
+
 	int64_t value;
 
 	if (minAge != NULL && *minAge != '\0') {
@@ -152,6 +156,7 @@ void searchHandler_clearFilters(void) {
 	gtk_check_button_set_active(checks->positionAMC, FALSE);
 	gtk_check_button_set_active(checks->positionAMR, FALSE);
 	gtk_check_button_set_active(checks->positionST, FALSE);
+	gtk_check_button_set_active(checks->shortlisted, FALSE);
 
 	gameContext.filterOptions.positions = 0;
 }
