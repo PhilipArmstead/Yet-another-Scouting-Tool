@@ -297,8 +297,8 @@ static void cacheClubs(const uint32_t generation) {
 
 #ifndef MOCKS_MODE
 	uint8_t bytes[8];
-	readFromMemory(processContext.handle, processContext.moduleBaseAddress + CLUB_LIST_PTR_BASE, 4, bytes);
-	readFromMemory(processContext.handle, hexBytesToInt(bytes, 4) + CLUB_LIST_PTR_BASE_OFFSET, 4, bytes);
+	readFromMemory(processContext.handle, processContext.moduleBaseAddress + CLUB_LIST_PTR_BASE, 8, bytes);
+	readFromMemory(processContext.handle, hexBytesToInt(bytes, 8) + CLUB_LIST_PTR_BASE_OFFSET, 8, bytes);
 
 	uint8_t clubStartBuffer[8];
 	uint8_t clubEndBuffer[8];
