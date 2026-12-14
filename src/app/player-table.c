@@ -6,6 +6,7 @@
 #include "app/injury-names.h"
 #include "app/ui.h"
 #include "app/helpers/formatter.h"
+#include "app/helpers/ratings.h"
 #include "app/helpers/vector-shared-pointer.h"
 #include "app/helpers/vector.h"
 #include "core/logger.h"
@@ -40,6 +41,7 @@ enum {
 	PROP_PA,
 	PROP_DIFF,
 	PROP_RATING,
+	PROP_ADVANCED_FORWARD,
 	N_PROPS
 };
 
@@ -53,6 +55,7 @@ typedef enum {
 	COLUMN_CA_PA_DELTA,
 	COLUMN_STATUS,
 	COLUMN_RATING,
+	COLUMN_ADVANCED_FORWARD,
 	COLUMN_VALUE,
 	COLUMN_CLUB,
 	COLUMN_REPUTATION_HOME,
@@ -92,6 +95,8 @@ static void search_player_row_get_property(GObject *object, const guint property
 		g_value_set_uint(value, self->player->pa - self->player->ca);
 	} else if (propertyId == PROP_RATING) {
 		g_value_set_float(value, self->player->ratings[0].value);
+	} else if (propertyId == PROP_ADVANCED_FORWARD) {
+		g_value_set_float(value, getAdvancedForwardScore(self->player));
 	} else {
 		G_OBJECT_WARN_INVALID_PROPERTY_ID(object, propertyId, pspec);
 	}
@@ -164,6 +169,15 @@ static void search_player_row_class_init(SearchPlayerRowClass *klass) {
 		"Player's best rating",
 		0,
 		200,
+		0,
+		G_PARAM_READABLE
+	);
+	properties[PROP_ADVANCED_FORWARD] = g_param_spec_float(
+		"advanced-forward",
+		"Advanced Forward",
+		"Player's Advanced Forward score",
+		-INFINITY,
+		INFINITY,
 		0,
 		G_PARAM_READABLE
 	);
@@ -465,6 +479,15 @@ static void bindCellValue(const GtkSignalListItemFactory *factory, GtkListItem *
 		case COLUMN_RATING:
 			applyRating(GTK_LABEL(label), player->ratings[0].value, gtk_list_item_get_selected(item));
 			break;
+		case COLUMN_ADVANCED_FORWARD: {
+			const float score = getAdvancedForwardScore(player);
+			char buffer[16] = {0};
+			if (isfinite(score)) {
+				snprintf(buffer, sizeof(buffer), "%+.2f", score);
+			}
+			gtk_label_set_text(GTK_LABEL(label), buffer);
+			break;
+		}
 		case COLUMN_VALUE:
 			printCurrency(label, player->guideValue);
 			break;
@@ -674,6 +697,11 @@ void playerTable_init(void) {
 			gtk_property_expression_new(SEARCH_TYPE_PLAYER_ROW, NULL, "rating")
 		)
 	);
+	GtkSorter *advancedForwardSorter = GTK_SORTER(
+		gtk_numeric_sorter_new(
+			gtk_property_expression_new(SEARCH_TYPE_PLAYER_ROW, NULL, "advanced-forward")
+		)
+	);
 
 	GtkColumnView *table = GTK_COLUMN_VIEW(GTK_WIDGET(gtk_builder_get_object(gameContext.builder, "table:player-list")));
 	context.table = table;
@@ -689,6 +717,7 @@ void playerTable_init(void) {
 	gtk_column_view_append_column(table, createColumn("Diff", COLUMN_CA_PA_DELTA, diffSorter));
 	gtk_column_view_append_column(table, createColumn("Status", COLUMN_STATUS, NULL));
 	gtk_column_view_append_column(table, ratingColumn);
+	gtk_column_view_append_column(table, createColumn("AF", COLUMN_ADVANCED_FORWARD, advancedForwardSorter));
 	gtk_column_view_append_column(table, createColumn("Value", COLUMN_VALUE, NULL));
 	gtk_column_view_append_column(table, createColumn("Club", COLUMN_CLUB, NULL));
 	gtk_column_view_append_column(table, createColumn("Home rep", COLUMN_REPUTATION_HOME, NULL));

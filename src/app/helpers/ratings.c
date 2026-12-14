@@ -5,6 +5,8 @@
 
 #include "types/position.h"
 
+#include <math.h>
+
 
 int positionGroupToIndices(const PositionGrouped p, int outIndices[5]) {
 	/* returns number of indices filled in outIndices (max 5) */
@@ -74,4 +76,66 @@ float getRatingForPosition(const Player *player, const PositionCode position) {
 	}
 
 	return 0.f;
+}
+
+/**
+ * Expected change in the team's goal difference per match with this player as an Advanced Forward
+ * (attack), against a player with 10 in every attribute. The weights were measured in FM24's match
+ * engine, per point on the 1-20 scale; attributes are stored as 1-100.
+ * Returns -INFINITY for players who can't play up front, which sorts them below every forward.
+ */
+float getAdvancedForwardScore(const Player *player) {
+	static const struct {
+		float weight;
+		uint8_t attribute;
+	} weights[] = {
+		{ 0.02325f, ATTR_ACC },
+		{ 0.01721f, ATTR_PAC },
+		{ 0.00716f, ATTR_STR },
+		{ 0.00570f, ATTR_FIN },
+		{ 0.00534f, ATTR_WOR },
+		{ 0.00485f, ATTR_BAL },
+		{ 0.00438f, ATTR_HEA },
+		{ 0.00405f, ATTR_FIR },
+		{ 0.00382f, ATTR_ANT },
+		{ 0.00333f, ATTR_CNT },
+		{ 0.00323f, ATTR_AGI },
+		{ 0.00319f, ATTR_CON },
+		{ 0.00268f, ATTR_DET },
+		{ 0.00260f, ATTR_DRI },
+		{ 0.00248f, ATTR_STA },
+		{ 0.00208f, ATTR_TEC },
+		{ 0.00203f, ATTR_CRO },
+		{ 0.00189f, ATTR_POS },
+		{ 0.00177f, ATTR_FLA },
+		{ 0.00148f, ATTR_BRA },
+		{ 0.00119f, ATTR_TCK },
+		{ 0.00113f, ATTR_AGG },
+		{ 0.00110f, ATTR_CMP },
+		{ 0.00087f, ATTR_VIS },
+		{ 0.00067f, ATTR_DIR },
+		{ 0.00035f, ATTR_LON },
+		{ 0.00024f, ATTR_TEA },
+		{ -0.00014f, ATTR_PAS },
+		{ -0.00067f, ATTR_NAT },
+		{ -0.00087f, ATTR_MAR },
+		{ -0.00101f, ATTR_OTB },
+		{ -0.00173f, ATTR_DEC },
+	};
+
+	if (player->positions[POSITION_CODE_ST] < MINIMUM_POSITIONAL_PROFICIENCY) {
+		return -INFINITY;
+	}
+
+	const uint8_t *attributes = player->attributes;
+	const uint8_t left = attributes[ATTR_LEF];
+	const uint8_t right = attributes[ATTR_RIG];
+	float score = 0.00138f * ((float)(left < right ? left : right) / 5.f - 10.f);
+	for (size_t i = 0; i < sizeof(weights) / sizeof(*weights); ++i) {
+		score += weights[i].weight * ((float)attributes[weights[i].attribute] / 5.f - 10.f);
+	}
+
+	// Jumping Reach below 10 costs nothing more; above it, Heading pays more too
+	const float leap = (float)(attributes[ATTR_JUM] > 50 ? attributes[ATTR_JUM] : 50) / 5.f - 10.f;
+	return score + leap * (0.02132f + 0.00141f * ((float)attributes[ATTR_HEA] / 5.f - 10.f));
 }

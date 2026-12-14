@@ -10,3 +10,4 @@
 int positionGroupToIndices(PositionGrouped p, int outIndices[5]);
 PositionGrouped positionCodeToGroup(PositionCode position);
 float getRatingForPosition(const Player *player, PositionCode position);
+float getAdvancedForwardScore(const Player *player);

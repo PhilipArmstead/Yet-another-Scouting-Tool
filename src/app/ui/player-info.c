@@ -7,6 +7,7 @@
 #include "app/ui.h"
 #include "app/helpers/formatter.h"
 #include "app/helpers/icons.h"
+#include "app/helpers/ratings.h"
 #include "app/helpers/vector.h"
 #include "core/logger.h"
 
@@ -55,6 +56,27 @@ static void clearBox(GtkBox *box) {
 	while ((child = gtk_widget_get_first_child(GTK_WIDGET(box))) != NULL) {
 		gtk_box_remove(box, child);
 	}
+}
+
+static GtkBox *appendRole(GtkBox *boxRoles, const char *name, const char *value) {
+	GtkWidget *parent = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+	gtk_box_append(boxRoles, parent);
+
+	GtkWidget *labelContainer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+	GtkWidget *roleLabel = gtk_label_new(name);
+	gtk_label_set_xalign(GTK_LABEL(roleLabel), 0);
+	gtk_widget_add_css_class(roleLabel, "heading");
+	gtk_widget_set_hexpand(roleLabel, true);
+	gtk_box_append(GTK_BOX(labelContainer), roleLabel);
+
+	GtkWidget *roleValue = gtk_label_new(value);
+	gtk_widget_add_css_class(roleValue, "heading");
+	gtk_widget_add_css_class(roleValue, "accent-orange");
+	gtk_widget_add_css_class(roleValue, "role-value");
+	gtk_box_append(GTK_BOX(labelContainer), roleValue);
+
+	gtk_box_append(GTK_BOX(parent), labelContainer);
+	return GTK_BOX(parent);
 }
 
 /**
@@ -320,32 +342,27 @@ void ui_renderPlayerInfoWindow(WindowContext context) {
 		clearBox(boxRoles);
 		uint8_t i = 0;
 		while (i < POSITION_GROUPED_COUNT && player->ratings[i].value > 0.f) {
-			GtkWidget *parent = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
-			gtk_box_append(boxRoles, parent);
-
-			GtkWidget *labelContainer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-			GtkWidget *roleLabel = gtk_label_new(positionGroupedNames[player->ratings[i].position]);
-			gtk_label_set_xalign(GTK_LABEL(roleLabel), 0);
-			gtk_widget_add_css_class(roleLabel, "heading");
-			gtk_widget_set_hexpand(roleLabel, true);
-			gtk_box_append(GTK_BOX(labelContainer), roleLabel);
-
 			char valueBuffer[8] = {0};
 			snprintf(valueBuffer, 8, "%.1f", player->ratings[i].value);
-			GtkWidget *roleValue = gtk_label_new(valueBuffer);
-			gtk_widget_add_css_class(roleValue, "heading");
-			gtk_widget_add_css_class(roleValue, "accent-orange");
-			gtk_widget_add_css_class(roleValue, "role-value");
-			gtk_box_append(GTK_BOX(labelContainer), roleValue);
+			GtkBox *parent = appendRole(boxRoles, positionGroupedNames[player->ratings[i].position], valueBuffer);
 
 			GtkWidget *progressBar = gtk_progress_bar_new();
 			gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(progressBar), player->ratings[i].value / 100.0f);
 			gtk_widget_add_css_class(progressBar, "role-bar");
 
-			gtk_box_append(GTK_BOX(parent), labelContainer);
-			gtk_box_append(GTK_BOX(parent), progressBar);
+			gtk_box_append(parent, progressBar);
 
 			i++;
+		}
+
+		const float advancedForwardScore = getAdvancedForwardScore(player);
+		if (isfinite(advancedForwardScore)) {
+			char scoreBuffer[16];
+			snprintf(scoreBuffer, sizeof(scoreBuffer), "%+.2f", advancedForwardScore);
+			gtk_widget_set_tooltip_text(
+				GTK_WIDGET(appendRole(boxRoles, "Advanced Forward", scoreBuffer)),
+				"Expected change in the team's goal difference per match, against a player with 10 in every attribute"
+			);
 		}
 	}
 }
