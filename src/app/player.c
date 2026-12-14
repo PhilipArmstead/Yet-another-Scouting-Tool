@@ -168,12 +168,12 @@ Player getPlayer(
 	readFromMemory(handle, playerAddress + PLAYER_OFFSET_ATTRIBUTES, TRUE_ATTRIBUTE_COUNT, player.attributes);
 	readFromMemory(handle, playerAddress + PLAYER_OFFSET_POSITIONS, 15, player.positions);
 	player.clubIndex = getClubIndexFromPerson(handle, personAddress);
-	getSortedPositionRatings(&player);
 
 	// Normalise personality
 	for (uint8_t i = TRUE_ATTRIBUTE_COUNT; i < ATTRIBUTE_COUNT; ++i) {
 		player.attributes[i] *= 5;
 	}
+	getSortedPositionRatings(&player);
 
 	// Sharpness, fatigue, condition
 	readFromMemory(handle, playerAddress + PLAYER_OFFSET_SHARPNESS, 6, bytes);
