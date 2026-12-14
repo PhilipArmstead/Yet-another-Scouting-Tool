@@ -585,13 +585,11 @@ static void writeDefaultOptions(const char *path) {
 		for (uint64_t j = 0; j < vector_length(options->weights[i].weights); ++j) {
 			const float weight = options->weights[i].weights[j].weight;
 			const uint8_t attribute = options->weights[i].weights[j].attribute;
-			if (weight > 0) {
-				if (isFirstAttribute) {
-					fprintf(file, "      - %s: %.2f\n", attributeNames[attribute], weight);
-					isFirstAttribute = false;
-				} else {
-					fprintf(file, "        %s: %.2f\n", attributeNames[attribute], weight);
-				}
+			if (isFirstAttribute) {
+				fprintf(file, "      - %s: %.2f\n", attributeNames[attribute], weight);
+				isFirstAttribute = false;
+			} else {
+				fprintf(file, "        %s: %.2f\n", attributeNames[attribute], weight);
 			}
 		}
 	}

@@ -62,7 +62,7 @@ weights for all outfield players.
 
 #### Scale
 
-The final rating is multiplied by `scale` in order to normalise it. This is purely cosmetic.
+The final rating is divided by `scale` in order to normalise it. This is purely cosmetic.
 
 #### Weights
 
