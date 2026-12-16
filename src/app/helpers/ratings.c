@@ -81,7 +81,8 @@ float getRatingForPosition(const Player *player, const PositionCode position) {
 /**
  * Expected change in the team's goal difference per match with this player as an Advanced Forward
  * (attack), against a player with 10 in every attribute. The weights were measured in FM24's match
- * engine, per point on the 1-20 scale; attributes are stored as 1-100.
+ * engine, per point on the 1-20 scale; attributes are stored as 1-100. Formula v4: in a good player
+ * (positive score), acceleration, pace and Jumping Reach pay more, in proportion to the score.
  * Returns -INFINITY for players who can't play up front, which sorts them below every forward.
  */
 float getAdvancedForwardScore(const Player *player) {
@@ -137,5 +138,12 @@ float getAdvancedForwardScore(const Player *player) {
 
 	// Jumping Reach below 10 costs nothing more; above it, Heading pays more too
 	const float leap = (float)(attributes[ATTR_JUM] > 50 ? attributes[ATTR_JUM] : 50) / 5.f - 10.f;
-	return score + leap * (0.02132f + 0.00141f * ((float)attributes[ATTR_HEA] / 5.f - 10.f));
+	score += leap * (0.02132f + 0.00141f * ((float)attributes[ATTR_HEA] / 5.f - 10.f));
+	if (score <= 0.f) {
+		return score;
+	}
+
+	const float speed = 0.02325f * ((float)attributes[ATTR_ACC] / 5.f - 10.f)
+		+ 0.01721f * ((float)attributes[ATTR_PAC] / 5.f - 10.f) + 0.02132f * leap;
+	return score + 0.191f * speed * score;
 }
