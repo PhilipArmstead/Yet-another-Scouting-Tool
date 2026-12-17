@@ -355,14 +355,22 @@ void ui_renderPlayerInfoWindow(WindowContext context) {
 			i++;
 		}
 
-		const float advancedForwardScore = getAdvancedForwardScore(player);
-		if (isfinite(advancedForwardScore)) {
-			char scoreBuffer[16];
-			snprintf(scoreBuffer, sizeof(scoreBuffer), "%+.2f", advancedForwardScore);
-			gtk_widget_set_tooltip_text(
-				GTK_WIDGET(appendRole(boxRoles, "Advanced Forward", scoreBuffer)),
-				"Expected change in the team's goal difference per match, against a player with 10 in every attribute"
-			);
+		const struct {
+			const char *name;
+			float score;
+		} scores[] = {
+			{ "Advanced Forward", getAdvancedForwardScore(player) },
+			{ "Defensive Midfielder (support)", getDefensiveMidfielderScore(player) },
+		};
+		for (size_t s = 0; s < sizeof(scores) / sizeof(*scores); ++s) {
+			if (isfinite(scores[s].score)) {
+				char scoreBuffer[16];
+				snprintf(scoreBuffer, sizeof(scoreBuffer), "%+.2f", scores[s].score);
+				gtk_widget_set_tooltip_text(
+					GTK_WIDGET(appendRole(boxRoles, scores[s].name, scoreBuffer)),
+					"Expected change in the team's goal difference per match, against a player with 10 in every attribute"
+				);
+			}
 		}
 	}
 }

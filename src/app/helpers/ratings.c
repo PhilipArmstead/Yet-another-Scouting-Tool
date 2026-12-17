@@ -147,3 +147,65 @@ float getAdvancedForwardScore(const Player *player) {
 		+ 0.01721f * ((float)attributes[ATTR_PAC] / 5.f - 10.f) + 0.02132f * leap;
 	return score + 0.191f * speed * score;
 }
+
+/**
+ * Expected change in the team's goal difference per match with this player as a Defensive Midfielder
+ * (support), against a player with 10 in every attribute. Measured in FM24's match engine like the
+ * Advanced Forward, per point on the 1-20 scale; linear, as real DMs showed no bend at the top.
+ * Returns -INFINITY for players who can't play there, which sorts them below every midfielder.
+ */
+float getDefensiveMidfielderScore(const Player *player) {
+	static const struct {
+		float weight;
+		uint8_t attribute;
+	} weights[] = {
+		{ 0.01733f, ATTR_PAC },
+		{ 0.01655f, ATTR_ACC },
+		{ 0.00461f, ATTR_DRI },
+		{ 0.00412f, ATTR_AGI },
+		{ 0.00401f, ATTR_STA },
+		{ 0.00352f, ATTR_LON },
+		{ 0.00298f, ATTR_ANT },
+		{ 0.00289f, ATTR_BAL },
+		{ 0.00272f, ATTR_PAS },
+		{ 0.00267f, ATTR_CON },
+		{ 0.00262f, ATTR_CMP },
+		{ 0.00259f, ATTR_WOR },
+		{ 0.00256f, ATTR_CNT },
+		{ 0.00142f, ATTR_STR },
+		{ 0.00137f, ATTR_DEC },
+		{ 0.00117f, ATTR_DET },
+		{ 0.00095f, ATTR_FIR },
+		{ 0.00076f, ATTR_NAT },
+		{ 0.00049f, ATTR_TEA },
+		{ 0.00046f, ATTR_POS },
+		{ 0.00043f, ATTR_CRO },
+		{ 0.00041f, ATTR_TCK },
+		{ 0.00029f, ATTR_MAR },
+		{ 0.00018f, ATTR_TEC },
+		{ -0.00009f, ATTR_FIN },
+		{ -0.00022f, ATTR_FLA },
+		{ -0.00025f, ATTR_BRA },
+		{ -0.00035f, ATTR_OTB },
+		{ -0.00059f, ATTR_VIS },
+		{ -0.00089f, ATTR_HEA },
+		{ -0.00139f, ATTR_AGG },
+		{ -0.00156f, ATTR_DIR },
+	};
+
+	if (player->positions[POSITION_CODE_DM] < MINIMUM_POSITIONAL_PROFICIENCY) {
+		return -INFINITY;
+	}
+
+	const uint8_t *attributes = player->attributes;
+	const uint8_t left = attributes[ATTR_LEF];
+	const uint8_t right = attributes[ATTR_RIG];
+	float score = 0.00088f * ((float)(left < right ? left : right) / 5.f - 10.f);
+	for (size_t i = 0; i < sizeof(weights) / sizeof(*weights); ++i) {
+		score += weights[i].weight * ((float)attributes[weights[i].attribute] / 5.f - 10.f);
+	}
+
+	// Jumping Reach below 10 costs nothing more
+	const float leap = (float)(attributes[ATTR_JUM] > 50 ? attributes[ATTR_JUM] : 50) / 5.f - 10.f;
+	return score + 0.00787f * leap;
+}
