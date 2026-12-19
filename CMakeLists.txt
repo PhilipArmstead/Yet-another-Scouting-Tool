@@ -125,6 +125,7 @@ add_executable(yast
 	src/app/callbacks/nationality-search.c
 	src/app/callbacks/player.c
 	src/app/helpers/date.c
+	src/app/helpers/development.c
 	src/app/helpers/file-watcher.c
 	src/app/helpers/formatter.c
 	src/app/helpers/game.c
@@ -252,6 +253,13 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
 		)
 	endforeach ()
 endif ()
+
+enable_testing()
+add_executable(development-test EXCLUDE_FROM_ALL tests/development.c src/app/helpers/development.c)
+target_include_directories(development-test PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_compile_features(development-test PRIVATE c_std_99)
+target_link_libraries(development-test PRIVATE PkgConfig::GTK4)
+add_test(NAME development COMMAND development-test)
 
 add_custom_target(info
 	COMMAND ${CMAKE_COMMAND} -E echo "Generator: ${CMAKE_GENERATOR}"

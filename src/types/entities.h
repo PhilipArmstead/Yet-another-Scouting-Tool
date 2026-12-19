@@ -19,6 +19,7 @@ typedef struct {
 	char shortName[CLUB_SHORT_NAME_LENGTH];
 	uint64_t address;
 	uint8_t teamType;
+	uint8_t trainingFacilities; // 1-20, or 0 if unread
 } Club;
 
 // "Saint Vincent and the Grenadines" is the longest at 32 bytes
@@ -118,6 +119,8 @@ typedef struct {
 	uint8_t height;
 	uint8_t weight;
 	uint8_t morale;
+	uint8_t abilityCapTier;
+	bool isLateBloomer;
 	bool canDevelopQuickly;
 	bool isHotProspect;
 } Player;

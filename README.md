@@ -27,6 +27,12 @@ the [Steam version of Football Manager 24](https://store.steampowered.com/app/22
 
 ![Screenshot of player search](docs/player-search.png?v=1)
 
+- See each player's chance of fulfilling his potential (the "PA chance" column)
+	- Many players are held below their PA by a hidden cap. "75% (145 PA)" means his cap is 145, and he has a 75% chance
+	  of getting within 5% of it. No brackets means no cap, and "(?)" means the game hasn't rolled his cap yet
+	- It's an estimate from his age, professionalism and club's training facilities, assuming average coaching and moderate
+	  playing time
+
 ### Analyse players
 
 - See all the attributes for any player (including hidden and personality) as well as a competency rating for all

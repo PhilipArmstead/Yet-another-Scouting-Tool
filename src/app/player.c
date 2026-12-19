@@ -129,6 +129,10 @@ Player getPlayer(
 
 	readFromMemory(handle, playerAddress + PLAYER_OFFSET_HAPPINESS, 1, bytes);
 	player.morale = (uint8_t)hexBytesToInt(bytes, 1);
+	readFromMemory(handle, playerAddress + PLAYER_OFFSET_ABILITY_CAP_TIER, 1, bytes);
+	player.abilityCapTier = bytes[0];
+	readFromMemory(handle, playerAddress + PLAYER_OFFSET_DEVELOPMENT_FLAGS, 1, bytes);
+	player.isLateBloomer = bytes[0] & 0x40;
 	readFromMemory(handle, playerAddress + PLAYER_OFFSET_WEIGHT, 2, bytes);
 	player.weight = (uint8_t)hexBytesToInt(bytes, 2);
 	readFromMemory(handle, playerAddress + PLAYER_OFFSET_HEIGHT, 2, bytes);

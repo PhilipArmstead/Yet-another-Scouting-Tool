@@ -348,6 +348,18 @@ static void cacheClubs(const uint32_t generation) {
 			CLUB_SHORT_NAME_LENGTH,
 			(uint8_t*)clubs[i].shortName
 		);
+
+		// shortcut: ignores facilities shared by an affiliate, read the affiliate list if feeder clubs matter
+		readFromMemory(processContext.handle, clubAddress + CLUB_OFFSET_FACILITIES, 8, bytes);
+		const uint64_t facilitiesAddress = hexBytesToInt(bytes, 8);
+		if (facilitiesAddress) {
+			readFromMemory(
+				processContext.handle,
+				facilitiesAddress + FACILITIES_OFFSET_TRAINING,
+				1,
+				&clubs[i].trainingFacilities
+			);
+		}
 	}
 
 	const uint64_t cachedClubCount = clubCount;

@@ -5,6 +5,7 @@
 #include "app/entities.h"
 #include "app/injury-names.h"
 #include "app/ui.h"
+#include "app/helpers/development.h"
 #include "app/helpers/formatter.h"
 #include "app/helpers/ratings.h"
 #include "app/helpers/vector-shared-pointer.h"
@@ -40,6 +41,7 @@ enum {
 	PROP_CA,
 	PROP_PA,
 	PROP_DIFF,
+	PROP_POTENTIAL_CHANCE,
 	PROP_RATING,
 	PROP_ADVANCED_FORWARD,
 	PROP_DEFENSIVE_MIDFIELDER,
@@ -54,6 +56,7 @@ typedef enum {
 	COLUMN_CA,
 	COLUMN_PA,
 	COLUMN_CA_PA_DELTA,
+	COLUMN_POTENTIAL_CHANCE,
 	COLUMN_STATUS,
 	COLUMN_RATING,
 	COLUMN_ADVANCED_FORWARD,
@@ -95,6 +98,8 @@ static void search_player_row_get_property(GObject *object, const guint property
 		g_value_set_uint(value, self->player->pa);
 	} else if (propertyId == PROP_DIFF) {
 		g_value_set_uint(value, self->player->pa - self->player->ca);
+	} else if (propertyId == PROP_POTENTIAL_CHANCE) {
+		g_value_set_float(value, getPotentialChance(self->player));
 	} else if (propertyId == PROP_RATING) {
 		g_value_set_float(value, self->player->ratings[0].value);
 	} else if (propertyId == PROP_ADVANCED_FORWARD) {
@@ -164,6 +169,15 @@ static void search_player_row_class_init(SearchPlayerRowClass *klass) {
 		"Player PA - CA",
 		0,
 		200,
+		0,
+		G_PARAM_READABLE
+	);
+	properties[PROP_POTENTIAL_CHANCE] = g_param_spec_float(
+		"potential-chance",
+		"Potential Chance",
+		"Player's chance of reaching his capped PA",
+		0,
+		1,
 		0,
 		G_PARAM_READABLE
 	);
@@ -489,6 +503,19 @@ static void bindCellValue(const GtkSignalListItemFactory *factory, GtkListItem *
 		case COLUMN_CA_PA_DELTA:
 			printNumeric(label, player->pa - player->ca);
 			break;
+		case COLUMN_POTENTIAL_CHANCE: {
+			const int percentage = (int)lroundf(100.f * getPotentialChance(player));
+			const uint8_t ceiling = getAbilityCeiling(player);
+			char buffer[24];
+			if (ceiling < player->pa) {
+				snprintf(buffer, sizeof(buffer), "%d%% (%d PA)", percentage, ceiling);
+			} else {
+				// His cap isn't known until the game rolls it
+				snprintf(buffer, sizeof(buffer), player->abilityCapTier == 0 ? "%d%% (?)" : "%d%%", percentage);
+			}
+			gtk_label_set_text(GTK_LABEL(label), buffer);
+			break;
+		}
 		case COLUMN_RATING:
 			applyRating(GTK_LABEL(label), player->ratings[0].value, gtk_list_item_get_selected(item));
 			break;
@@ -708,6 +735,11 @@ void playerTable_init(void) {
 			gtk_property_expression_new(SEARCH_TYPE_PLAYER_ROW, NULL, "diff")
 		)
 	);
+	GtkSorter *potentialChanceSorter = GTK_SORTER(
+		gtk_numeric_sorter_new(
+			gtk_property_expression_new(SEARCH_TYPE_PLAYER_ROW, NULL, "potential-chance")
+		)
+	);
 	GtkSorter *ratingSorter = GTK_SORTER(
 		gtk_numeric_sorter_new(
 			gtk_property_expression_new(SEARCH_TYPE_PLAYER_ROW, NULL, "rating")
@@ -736,6 +768,7 @@ void playerTable_init(void) {
 	gtk_column_view_append_column(table, createColumn("CA", COLUMN_CA, caSorter));
 	gtk_column_view_append_column(table, createColumn("PA", COLUMN_PA, paSorter));
 	gtk_column_view_append_column(table, createColumn("Diff", COLUMN_CA_PA_DELTA, diffSorter));
+	gtk_column_view_append_column(table, createColumn("PA chance", COLUMN_POTENTIAL_CHANCE, potentialChanceSorter));
 	gtk_column_view_append_column(table, createColumn("Status", COLUMN_STATUS, NULL));
 	gtk_column_view_append_column(table, ratingColumn);
 	gtk_column_view_append_column(table, createColumn("AF", COLUMN_ADVANCED_FORWARD, advancedForwardSorter));

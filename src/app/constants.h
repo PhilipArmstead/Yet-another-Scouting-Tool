@@ -150,6 +150,8 @@
 #define PLAYER_OFFSET_INJURY_POINTER 0xF8
 #define PLAYER_OFFSET_WEIGHT 0x14C
 #define PLAYER_OFFSET_HEIGHT 0x14E
+// 2 bytes; bit 0x40 = late bloomer
+#define PLAYER_OFFSET_DEVELOPMENT_FLAGS 0x1BE
 #define PLAYER_OFFSET_GUIDE_VALUE 0x1D0
 #define PLAYER_OFFSET_TRANSFER_VALUE 0x1D4
 #define PLAYER_OFFSET_SHARPNESS 0x1F4
@@ -234,6 +236,8 @@
 #define PLAYER_OFFSET_ATTRIBUTE_CONCENTRATION 0x24C
 #define PLAYER_OFFSET_HIDDEN_ATTRIBUTES 0x246
 #define PLAYER_OFFSET_HAPPINESS 0x25F
+// 1-4 stop CA at 70%, 75%, 85% or 95% of PA; 5 = no cap; 0 = not rolled until his first monthly development
+#define PLAYER_OFFSET_ABILITY_CAP_TIER 0x263
 // 0x01 = right
 // 0x02 = left
 // 0x03 = right/central
@@ -381,7 +385,11 @@
 #define CLUB_OFFSET_NAME 0xC0
 #define CLUB_OFFSET_NAME_SHORT 0xC8
 #define CLUB_OFFSET_NATION 0xD8
+#define CLUB_OFFSET_FACILITIES 0x100
 #define CLUB_OFFSET_FINANCES 0x150
+
+/** Club facilities */
+#define FACILITIES_OFFSET_TRAINING 0x120
 
 /** Team */
 // 0xB0 size
