@@ -30,8 +30,15 @@ the [Steam version of Football Manager 24](https://store.steampowered.com/app/22
 - See each player's chance of fulfilling his potential (the "PA chance" column)
 	- Many players are held below their PA by a hidden cap. "75% (145 PA)" means his cap is 145, and he has a 75% chance
 	  of getting within 5% of it. No brackets means no cap, and "(?)" means the game hasn't rolled his cap yet
-	- It's an estimate from his age, professionalism and club's training facilities, assuming average coaching and moderate
-	  playing time
+	- "46%" means that of 100 players like him, about 46 would get within 5% of their PA (or cap) before they stop growing.
+	  The rest usually improve too, but stall short of it
+	- It goes up with: less CA still to gain, more growing years left (growth ends at about 30, or 32 for goalkeepers, and
+	  later for some late bloomers), being under 20, better training facilities at his club, and higher Professionalism
+	- It assumes average coaching, moderate playing time from the age of 19, and that he stays at his current club with no
+	  serious injuries
+	- The formula was fitted to careers simulated with FM24's own development code, then checked on 196 other players.
+	  Those given under 20% made it 13% of the time, and those given over 80% made it 93% of the time. Treat anything in
+	  between as a rough guide
 
 ### Analyse players
 
