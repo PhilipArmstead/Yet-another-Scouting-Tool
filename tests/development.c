@@ -19,7 +19,7 @@
 GameContext gameContext;
 
 static Player makePlayer(const uint8_t age, const uint8_t ca, const uint8_t pa, const uint8_t tier) {
-	Player player = { .age = age, .ca = ca, .pa = pa, .abilityCapTier = tier, .clubIndex = 0, .uid = 3 };
+	Player player = { .age = age, .ca = ca, .pa = pa, .abilityCapTier = tier, .contractType = 1, .uid = 3 };
 	player.attributes[ATTR_AMB] = 60;
 	player.attributes[ATTR_DET] = 60;
 	player.attributes[ATTR_PRO] = 60;
@@ -62,14 +62,41 @@ int main(void) {
 	CHECK(getPotentialChance(&young) > getPotentialChance(&older));
 	CHECK(getPotentialChance(&late) > getPotentialChance(&older));
 	Player freeAgent = older;
-	freeAgent.clubIndex = -1;
+	freeAgent.trainingClubIndex = -1;
 	CHECK(getPotentialChance(&freeAgent) < getPotentialChance(&older));
 
 	Player dedicated = older;
 	dedicated.attributes[ATTR_PRO] = 90;
 	CHECK(getPotentialChance(&dedicated) > getPotentialChance(&older));
-	// Worked by hand: 42 CA needed, 13 years left, 3 years under 20, facilities 17, Professionalism 12
-	CHECK(fabsf(getPotentialChance(&young) - 0.357f) < 0.001f);
+
+	// Playing time counts for adults only
+	Player benched = older;
+	benched.playingTime = -100;
+	CHECK(getPotentialChance(&benched) < getPotentialChance(&older));
+	benched = young;
+	benched.playingTime = -100;
+	CHECK(getPotentialChance(&benched) == getPotentialChance(&young));
+
+	// A small club holds him back, a bigger one less so, and part-time players more
+	const float unheld = getPotentialChance(&young);
+	club.reputation = 5000;
+	club.leagueReputation = 100;
+	club.nationTier = 1;
+	const float held = getPotentialChance(&young);
+	CHECK(held < unheld);
+	Player partTime = young;
+	partTime.contractType = 0;
+	partTime.ca = 60;
+	Player fullTime = partTime;
+	fullTime.contractType = 1;
+	fullTime.pa = partTime.pa = 120;
+	CHECK(getPotentialChance(&partTime) < getPotentialChance(&fullTime));
+	// Worked by hand: 42 CA needed, 13 years left, 3 years under 20, facilities 17, Professionalism 12, and a
+	// reputation ceiling of 80 + 5000 / 105 = 127, which is 25 short of the target
+	CHECK(fabsf(held - 0.0021f) < 0.0001f);
+	club.reputation = 9000;
+	club.leagueReputation = 180;
+	CHECK(getPotentialChance(&young) == unheld);
 
 	return failures != 0;
 }

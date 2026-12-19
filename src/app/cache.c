@@ -316,6 +316,7 @@ static void cacheClubs(const uint32_t generation) {
 	}
 
 	uint64_t missed = 0;
+	uint8_t squadListBuffer[16];
 	for (uint64_t i = 0; i < clubCount; i++) {
 		if (!g_atomic_int_get(&cacheInProgress)) {
 			LOG_DEBUG("Ending clubs cache early");
@@ -359,6 +360,40 @@ static void cacheClubs(const uint32_t generation) {
 				1,
 				&clubs[i].trainingFacilities
 			);
+		}
+
+		readFromMemory(processContext.handle, clubAddress + CLUB_OFFSET_NATION, 8, bytes);
+		const uint64_t nationAddress = hexBytesToInt(bytes, 8);
+		if (nationAddress) {
+			readFromMemory(processContext.handle, nationAddress + NATION_OFFSET_NATIONAL_TEAMS, 8, bytes);
+			const uint64_t nationalTeamsAddress = hexBytesToInt(bytes, 8);
+			if (nationalTeamsAddress) {
+				readFromMemory(
+					processContext.handle,
+					nationalTeamsAddress + NATIONAL_TEAMS_OFFSET_TIER,
+					1,
+					&clubs[i].nationTier
+				);
+			}
+		}
+
+		readFromMemory(processContext.handle, clubAddress + CLUB_OFFSET_SQUAD_LIST_START, 16, squadListBuffer);
+		const uint64_t squadListStart = hexBytesToInt(squadListBuffer, 8);
+		if (squadListStart == hexBytesToInt(squadListBuffer + 8, 8)) {
+			continue;
+		}
+		readFromMemory(processContext.handle, squadListStart, 8, bytes);
+		const uint64_t firstTeamAddress = hexBytesToInt(bytes, 8);
+		if (!firstTeamAddress) {
+			continue;
+		}
+		readFromMemory(processContext.handle, firstTeamAddress + TEAM_OFFSET_REPUTATION, 2, bytes);
+		clubs[i].reputation = (uint16_t)hexBytesToInt(bytes, 2);
+		readFromMemory(processContext.handle, firstTeamAddress + TEAM_OFFSET_CURRENT_LEAGUE, 8, bytes);
+		const uint64_t leagueAddress = hexBytesToInt(bytes, 8);
+		if (leagueAddress) {
+			readFromMemory(processContext.handle, leagueAddress + COMPETITION_OFFSET_REPUTATION, 2, bytes);
+			clubs[i].leagueReputation = (uint16_t)hexBytesToInt(bytes, 2);
 		}
 	}
 

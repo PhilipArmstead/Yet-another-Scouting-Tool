@@ -34,11 +34,14 @@ the [Steam version of Football Manager 24](https://store.steampowered.com/app/22
 	  The rest usually improve too, but stall short of it
 	- It goes up with: less CA still to gain, more growing years left (growth ends at about 30, or 32 for goalkeepers, and
 	  later for some late bloomers), being under 20, better training facilities at his club, and higher Professionalism
-	- It assumes average coaching, moderate playing time from the age of 19, and that he stays at his current club with no
-	  serious injuries
-	- The formula was fitted to careers simulated with FM24's own development code, then checked on 196 other players.
-	  Those given under 20% made it 13% of the time, and those given over 80% made it 93% of the time. Treat anything in
-	  between as a rough guide
+	- Small clubs hold players back. The game stops growth at a level set by the reputation of his club and its league,
+	  lower still for part-time, amateur and non-contract players. A low chance can mean he needs a bigger club
+	- Playing regularly matters from the age of 18, and fully from 21
+	- It describes his situation today: it assumes he stays at his club (or loan club), keeps playing as much as he does
+	  now, has average coaching and avoids serious injuries. It changes if he moves or his playing time does
+	- The formula was fitted to 416 careers simulated with FM24's own development code. When tested on players left out
+	  of the fit, those given under 20% made it 5% of the time, and those given over 80% made it 90% of the time. Treat
+	  anything in between as a rough guide
 
 ### Analyse players
 

@@ -20,6 +20,9 @@ typedef struct {
 	uint64_t address;
 	uint8_t teamType;
 	uint8_t trainingFacilities; // 1-20, or 0 if unread
+	uint8_t nationTier; // 1 = major footballing nation
+	uint16_t reputation; // the first team's, or 0 if unread
+	uint16_t leagueReputation;
 } Club;
 
 // "Saint Vincent and the Grenadines" is the longest at 32 bytes
@@ -97,6 +100,7 @@ typedef struct {
 	uint8_t nationality[4];
 	Injury injury;
 	int64_t clubIndex; // -1 means unemployed
+	int64_t trainingClubIndex; // the loan club for players on loan, otherwise the same as clubIndex
 	uint64_t personAddress;
 	uint64_t playerAddress;
 	uint32_t rowId;
@@ -120,6 +124,8 @@ typedef struct {
 	uint8_t weight;
 	uint8_t morale;
 	uint8_t abilityCapTier;
+	uint8_t contractType;
+	int8_t playingTime; // -100 to 100
 	bool isLateBloomer;
 	bool canDevelopQuickly;
 	bool isHotProspect;

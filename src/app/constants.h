@@ -148,6 +148,8 @@
 /** Player definition */
 // (0x00 from here is start, 0x08 from here is end)
 #define PLAYER_OFFSET_INJURY_POINTER 0xF8
+// The team he trains with, so the loan club's while he's on loan
+#define PLAYER_OFFSET_TEAM 0x130
 #define PLAYER_OFFSET_WEIGHT 0x14C
 #define PLAYER_OFFSET_HEIGHT 0x14E
 // 2 bytes; bit 0x40 = late bloomer
@@ -328,9 +330,11 @@
 #define CONTRACTS_OFFSET_END_DATE 0x40
 // 0 = not listed, 1 = transfer listed, 2 = loan listed, 8 = transfer listed by request, 16 = not for sale, 64 = not for loan
 #define CONTRACTS_OFFSET_TRANSFER_STATUS 0x4F
+// -100 to 100: rises with minutes played, falls when he's fit but left out
+#define CONTRACTS_OFFSET_PLAYING_TIME 0x53
 #define CONTRACTS_OFFSET_SQUAD_NUMBER 0x55
 // 0 is part-time, 1 is full time, 2 is amateur, 3 is youth, 4 is non-contract
-#define CONTRACTS_OFFSET_CONTRACT_TYPE 0xB4
+#define CONTRACTS_OFFSET_CONTRACT_TYPE 0xB3
 // todo
 
 /** Continent */
@@ -349,6 +353,11 @@
 #define NATION_OFFSET_DEMONYM 0x30
 #define NATION_OFFSET_CAPITAL_CITY 0xE8
 #define NATION_OFFSET_CONTINENT 0xF0
+#define NATION_OFFSET_NATIONAL_TEAMS 0x108
+
+/** National teams */
+// 1 = major footballing nation, higher is lesser
+#define NATIONAL_TEAMS_OFFSET_TIER 0x79D
 
 /** Relationships */
 #define RELATIONSHIP_OFFSET_TARGET_ADDRESS 0x00

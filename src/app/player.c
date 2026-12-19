@@ -24,7 +24,7 @@ static inline void getPersonName(void *handle, uint8_t pointer[8], char str[PERS
 static inline void getPersonForename(void *handle, uint64_t attributeBase, char str[PERSON_COMMON_NAME_LENGTH]);
 static inline void getPersonSurname(void *handle, uint64_t attributeBase, char str[PERSON_COMMON_NAME_LENGTH]);
 static inline void getPersonCommonName(void *handle, uint64_t attributeBase, char str[PERSON_COMMON_NAME_LENGTH]);
-static int64_t getClubIndexFromPerson(void *handle, uint64_t personAddress);
+static int64_t getClubIndexFromTeam(void *handle, uint64_t teamAddress);
 static uint64_t getPersonAddressFromUid(const ProcessContext *processContext, uint64_t uid);
 static float getRatingPerPosition(const Player *player, PositionGrouped position);
 
@@ -171,7 +171,20 @@ Player getPlayer(
 	);
 	readFromMemory(handle, playerAddress + PLAYER_OFFSET_ATTRIBUTES, TRUE_ATTRIBUTE_COUNT, player.attributes);
 	readFromMemory(handle, playerAddress + PLAYER_OFFSET_POSITIONS, 15, player.positions);
-	player.clubIndex = getClubIndexFromPerson(handle, personAddress);
+
+	player.clubIndex = -1;
+	readFromMemory(handle, personAddress + PERSON_OFFSET_CONTRACTS, 8, bytes);
+	const uint64_t contractAddress = hexBytesToInt(bytes, 8);
+	if (contractAddress) {
+		readFromMemory(handle, contractAddress + CONTRACTS_OFFSET_TEAM, 8, bytes);
+		player.clubIndex = getClubIndexFromTeam(handle, hexBytesToInt(bytes, 8));
+		readFromMemory(handle, contractAddress + CONTRACTS_OFFSET_PLAYING_TIME, 1, bytes);
+		player.playingTime = (int8_t)bytes[0];
+		readFromMemory(handle, contractAddress + CONTRACTS_OFFSET_CONTRACT_TYPE, 1, &player.contractType);
+	}
+	readFromMemory(handle, playerAddress + PLAYER_OFFSET_TEAM, 8, bytes);
+	const uint64_t teamAddress = hexBytesToInt(bytes, 8);
+	player.trainingClubIndex = teamAddress ? getClubIndexFromTeam(handle, teamAddress) : player.clubIndex;
 
 	// Normalise personality
 	for (uint8_t i = TRUE_ATTRIBUTE_COUNT; i < ATTRIBUTE_COUNT; ++i) {
@@ -335,16 +348,8 @@ uint8_t player_getAge(const Date dateOfBirth) {
 	return age;
 }
 
-static int64_t getClubIndexFromPerson(void *handle, const uint64_t personAddress) {
+static int64_t getClubIndexFromTeam(void *handle, const uint64_t teamAddress) {
 	uint8_t pointer[8];
-	readFromMemory(handle, personAddress + PERSON_OFFSET_CONTRACTS, 8, pointer);
-	const uint64_t contractAddress = hexBytesToInt(pointer, 8);
-	if (!contractAddress) {
-		return -1;
-	}
-
-	readFromMemory(handle, contractAddress + CONTRACTS_OFFSET_TEAM, 8, pointer);
-	const uint64_t teamAddress = hexBytesToInt(pointer, 8);
 	readFromMemory(handle, teamAddress + TEAM_OFFSET_CLUB, 8, pointer);
 	const uint64_t clubAddress = hexBytesToInt(pointer, 8);
 	readFromMemory(handle, clubAddress + CLUB_OFFSET_ROW_ID, 4, pointer);
