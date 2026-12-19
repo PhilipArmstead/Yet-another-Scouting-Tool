@@ -118,7 +118,6 @@ float getAdvancedForwardScore(const Player *player) {
 		{ 0.00035f, ATTR_LON },
 		{ 0.00024f, ATTR_TEA },
 		{ -0.00014f, ATTR_PAS },
-		{ -0.00067f, ATTR_NAT },
 		{ -0.00087f, ATTR_MAR },
 		{ -0.00101f, ATTR_OTB },
 		{ -0.00173f, ATTR_DEC },
