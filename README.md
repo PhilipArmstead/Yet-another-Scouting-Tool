@@ -38,8 +38,9 @@ the [Steam version of Football Manager 24](https://store.steampowered.com/app/22
 - See all the attributes for any player (including hidden and personality) as well as a competency rating for all
   comfortable positions
 	- These competencies can be customised with either universal or per-position weights
-- See how effective each striker is as an Advanced Forward (the "AF" column in search results), and each defensive
-  midfielder as a Defensive Midfielder on a support duty (the "DM" column)
+- See how effective each striker is as an Advanced Forward (the "AF" column in search results), each defensive
+  midfielder as a Defensive Midfielder on a support duty (the "DM" column), and each goalkeeper as a Sweeper Keeper on a
+  defend duty (the "SK" column)
 	- Each score is the expected change in the team's goal difference per match, against a player with 10 in every
 	  attribute. Its weights were measured in FM24's match engine and, unlike the competency ratings, can't be customised
 

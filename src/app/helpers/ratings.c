@@ -208,3 +208,56 @@ float getDefensiveMidfielderScore(const Player *player) {
 	const float leap = (float)(attributes[ATTR_JUM] > 50 ? attributes[ATTR_JUM] : 50) / 5.f - 10.f;
 	return score + 0.00787f * leap;
 }
+
+/**
+ * Expected change in the team's goal difference per match with this player as a Sweeper Keeper
+ * (defend), against a keeper with 10 in every attribute. Measured in FM24's match engine like the
+ * Advanced Forward, per point on the 1-20 scale; linear. Attributes not listed did nothing measurable.
+ * Returns -INFINITY for players who can't play in goal, which sorts them below every keeper.
+ */
+float getSweeperKeeperScore(const Player *player) {
+	static const struct {
+		float weight;
+		uint8_t attribute;
+	} weights[] = {
+		{ 0.03746f, ATTR_AGI },
+		{ 0.03426f, ATTR_REF },
+		{ 0.01233f, ATTR_ACC },
+		{ 0.01075f, ATTR_AER },
+		{ 0.00440f, ATTR_CNT },
+		{ 0.00394f, ATTR_DET },
+		{ 0.00346f, ATTR_PAC },
+		{ 0.00305f, ATTR_HAN },
+		{ 0.00251f, ATTR_CON },
+		{ 0.00231f, ATTR_CMD },
+		{ 0.00118f, ATTR_FIR },
+		{ 0.00092f, ATTR_ANT },
+		{ 0.00083f, ATTR_DEC },
+		{ 0.00081f, ATTR_ONE },
+		{ 0.00077f, ATTR_BRA },
+		{ 0.00066f, ATTR_AGG },
+		{ 0.00066f, ATTR_WOR },
+		{ 0.00061f, ATTR_TEA },
+		{ 0.00051f, ATTR_TEC },
+		{ 0.00039f, ATTR_THR },
+		{ 0.00030f, ATTR_PAS },
+		{ 0.00016f, ATTR_CMP },
+		{ 0.00014f, ATTR_KIC },
+		{ 0.00014f, ATTR_COM },
+		{ 0.00005f, ATTR_VIS },
+	};
+
+	if (player->positions[POSITION_CODE_GK] < MINIMUM_POSITIONAL_PROFICIENCY) {
+		return -INFINITY;
+	}
+
+	const uint8_t *attributes = player->attributes;
+	const uint8_t left = attributes[ATTR_LEF];
+	const uint8_t right = attributes[ATTR_RIG];
+	float score = 0.00021f * ((float)(left < right ? left : right) / 5.f - 10.f);
+	for (size_t i = 0; i < sizeof(weights) / sizeof(*weights); ++i) {
+		score += weights[i].weight * ((float)attributes[weights[i].attribute] / 5.f - 10.f);
+	}
+
+	return score;
+}
