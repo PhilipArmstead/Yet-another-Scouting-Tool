@@ -362,6 +362,7 @@ void ui_renderPlayerInfoWindow(WindowContext context) {
 			{ "Advanced Forward", getAdvancedForwardScore(player) },
 			{ "Defensive Midfielder (support)", getDefensiveMidfielderScore(player) },
 			{ "Sweeper Keeper (defend)", getSweeperKeeperScore(player) },
+			{ "Ball Playing Defender (defend)", getBallPlayingDefenderScore(player) },
 		};
 		for (size_t s = 0; s < sizeof(scores) / sizeof(*scores); ++s) {
 			if (isfinite(scores[s].score)) {

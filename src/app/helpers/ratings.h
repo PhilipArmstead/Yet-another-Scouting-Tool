@@ -13,3 +13,4 @@ float getRatingForPosition(const Player *player, PositionCode position);
 float getAdvancedForwardScore(const Player *player);
 float getDefensiveMidfielderScore(const Player *player);
 float getSweeperKeeperScore(const Player *player);
+float getBallPlayingDefenderScore(const Player *player);

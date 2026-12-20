@@ -261,3 +261,65 @@ float getSweeperKeeperScore(const Player *player) {
 
 	return score;
 }
+
+/**
+ * Expected change in the team's goal difference per match with this player as a Ball Playing Defender
+ * (defend) who goes up for corners, against a player with 10 in every attribute. Measured in FM24's
+ * match engine like the Advanced Forward, per point on the 1-20 scale. For a centre-back who stays
+ * back, Jumping Reach and Heading are worth less than half of this; the order hardly changes.
+ * Returns -INFINITY for players who can't play there, which sorts them below every centre-back.
+ */
+float getBallPlayingDefenderScore(const Player *player) {
+	static const struct {
+		float weight;
+		uint8_t attribute;
+	} weights[] = {
+		{ 0.01414f, ATTR_PAC },
+		{ 0.01286f, ATTR_ACC },
+		{ 0.00530f, ATTR_DRI },
+		{ 0.00425f, ATTR_BAL },
+		{ 0.00327f, ATTR_CNT },
+		{ 0.00317f, ATTR_ANT },
+		{ 0.00313f, ATTR_STR },
+		{ 0.00253f, ATTR_WOR },
+		{ 0.00232f, ATTR_AGI },
+		{ 0.00205f, ATTR_CON },
+		{ 0.00180f, ATTR_TCK },
+		{ 0.00169f, ATTR_DET },
+		{ 0.00159f, ATTR_HEA },
+		{ 0.00132f, ATTR_PAS },
+		{ 0.00131f, ATTR_POS },
+		{ 0.00129f, ATTR_CMP },
+		{ 0.00124f, ATTR_STA },
+		{ 0.00113f, ATTR_AGG },
+		{ 0.00090f, ATTR_FIR },
+		{ 0.00073f, ATTR_BRA },
+		{ 0.00068f, ATTR_VIS },
+		{ 0.00047f, ATTR_DEC },
+		{ 0.00023f, ATTR_TEC },
+		{ 0.00019f, ATTR_MAR },
+		{ 0.00004f, ATTR_CRO },
+		{ -0.00008f, ATTR_LON },
+		{ -0.00013f, ATTR_FIN },
+		{ -0.00015f, ATTR_TEA },
+		{ -0.00024f, ATTR_FLA },
+		{ -0.00032f, ATTR_DIR },
+		{ -0.00040f, ATTR_OTB },
+	};
+
+	if (player->positions[POSITION_CODE_DC] < MINIMUM_POSITIONAL_PROFICIENCY) {
+		return -INFINITY;
+	}
+
+	const uint8_t *attributes = player->attributes;
+	const uint8_t left = attributes[ATTR_LEF];
+	const uint8_t right = attributes[ATTR_RIG];
+	float score = -0.00033f * ((float)(left < right ? left : right) / 5.f - 10.f);
+	for (size_t i = 0; i < sizeof(weights) / sizeof(*weights); ++i) {
+		score += weights[i].weight * ((float)attributes[weights[i].attribute] / 5.f - 10.f);
+	}
+
+	// Jumping Reach below 10 costs nothing more; above it, Heading pays more too
+	const float leap = (float)(attributes[ATTR_JUM] > 50 ? attributes[ATTR_JUM] : 50) / 5.f - 10.f;
+	return score + leap * (0.02688f + 0.00165f * ((float)attributes[ATTR_HEA] / 5.f - 10.f));
+}
