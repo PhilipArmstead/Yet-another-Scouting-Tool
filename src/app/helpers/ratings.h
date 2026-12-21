@@ -14,3 +14,4 @@ float getAdvancedForwardScore(const Player *player);
 float getDefensiveMidfielderScore(const Player *player);
 float getSweeperKeeperScore(const Player *player);
 float getBallPlayingDefenderScore(const Player *player);
+float getFullBackScore(const Player *player);

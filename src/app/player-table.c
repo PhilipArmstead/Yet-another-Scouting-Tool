@@ -47,6 +47,7 @@ enum {
 	PROP_DEFENSIVE_MIDFIELDER,
 	PROP_SWEEPER_KEEPER,
 	PROP_BALL_PLAYING_DEFENDER,
+	PROP_FULL_BACK,
 	N_PROPS
 };
 
@@ -65,6 +66,7 @@ typedef enum {
 	COLUMN_DEFENSIVE_MIDFIELDER,
 	COLUMN_SWEEPER_KEEPER,
 	COLUMN_BALL_PLAYING_DEFENDER,
+	COLUMN_FULL_BACK,
 	COLUMN_VALUE,
 	COLUMN_CLUB,
 	COLUMN_REPUTATION_HOME,
@@ -114,6 +116,8 @@ static void search_player_row_get_property(GObject *object, const guint property
 		g_value_set_float(value, getSweeperKeeperScore(self->player));
 	} else if (propertyId == PROP_BALL_PLAYING_DEFENDER) {
 		g_value_set_float(value, getBallPlayingDefenderScore(self->player));
+	} else if (propertyId == PROP_FULL_BACK) {
+		g_value_set_float(value, getFullBackScore(self->player));
 	} else {
 		G_OBJECT_WARN_INVALID_PROPERTY_ID(object, propertyId, pspec);
 	}
@@ -229,6 +233,15 @@ static void search_player_row_class_init(SearchPlayerRowClass *klass) {
 		"ball-playing-defender",
 		"Ball Playing Defender",
 		"Player's Ball Playing Defender (defend) score",
+		-INFINITY,
+		INFINITY,
+		0,
+		G_PARAM_READABLE
+	);
+	properties[PROP_FULL_BACK] = g_param_spec_float(
+		"full-back",
+		"Full-Back",
+		"Player's Full-Back (attack) score",
 		-INFINITY,
 		INFINITY,
 		0,
@@ -548,14 +561,17 @@ static void bindCellValue(const GtkSignalListItemFactory *factory, GtkListItem *
 		case COLUMN_ADVANCED_FORWARD:
 		case COLUMN_DEFENSIVE_MIDFIELDER:
 		case COLUMN_SWEEPER_KEEPER:
-		case COLUMN_BALL_PLAYING_DEFENDER: {
+		case COLUMN_BALL_PLAYING_DEFENDER:
+		case COLUMN_FULL_BACK: {
 			const float score = columnId == COLUMN_ADVANCED_FORWARD
 				? getAdvancedForwardScore(player)
 				: columnId == COLUMN_DEFENSIVE_MIDFIELDER
 				? getDefensiveMidfielderScore(player)
 				: columnId == COLUMN_SWEEPER_KEEPER
 				? getSweeperKeeperScore(player)
-				: getBallPlayingDefenderScore(player);
+				: columnId == COLUMN_BALL_PLAYING_DEFENDER
+				? getBallPlayingDefenderScore(player)
+				: getFullBackScore(player);
 			char buffer[16] = {0};
 			if (isfinite(score)) {
 				snprintf(buffer, sizeof(buffer), "%+.2f", score);
@@ -797,6 +813,11 @@ void playerTable_init(void) {
 			gtk_property_expression_new(SEARCH_TYPE_PLAYER_ROW, NULL, "ball-playing-defender")
 		)
 	);
+	GtkSorter *fullBackSorter = GTK_SORTER(
+		gtk_numeric_sorter_new(
+			gtk_property_expression_new(SEARCH_TYPE_PLAYER_ROW, NULL, "full-back")
+		)
+	);
 
 	GtkColumnView *table = GTK_COLUMN_VIEW(GTK_WIDGET(gtk_builder_get_object(gameContext.builder, "table:player-list")));
 	context.table = table;
@@ -817,6 +838,7 @@ void playerTable_init(void) {
 	gtk_column_view_append_column(table, createColumn("DM", COLUMN_DEFENSIVE_MIDFIELDER, defensiveMidfielderSorter));
 	gtk_column_view_append_column(table, createColumn("SK", COLUMN_SWEEPER_KEEPER, sweeperKeeperSorter));
 	gtk_column_view_append_column(table, createColumn("BPD", COLUMN_BALL_PLAYING_DEFENDER, ballPlayingDefenderSorter));
+	gtk_column_view_append_column(table, createColumn("FB", COLUMN_FULL_BACK, fullBackSorter));
 	gtk_column_view_append_column(table, createColumn("Value", COLUMN_VALUE, NULL));
 	gtk_column_view_append_column(table, createColumn("Club", COLUMN_CLUB, NULL));
 	gtk_column_view_append_column(table, createColumn("Home rep", COLUMN_REPUTATION_HOME, NULL));

@@ -323,3 +323,56 @@ float getBallPlayingDefenderScore(const Player *player) {
 	const float leap = (float)(attributes[ATTR_JUM] > 50 ? attributes[ATTR_JUM] : 50) / 5.f - 10.f;
 	return score + leap * (0.02688f + 0.00165f * ((float)attributes[ATTR_HEA] / 5.f - 10.f));
 }
+
+/**
+ * Expected change in the team's goal difference per match with this player as a Full-Back (attack), on either
+ * side, against a player with 10 in every attribute. Measured in FM24's match engine like the Ball Playing
+ * Defender, per point on the 1-20 scale, without the small negative weights (with them, real right-backs came
+ * out about 0.07 too low). Returns -INFINITY for players who can't play at right- or left-back.
+ */
+float getFullBackScore(const Player *player) {
+	static const struct {
+		float weight;
+		uint8_t attribute;
+	} weights[] = {
+		{ 0.03107f, ATTR_PAC },
+		{ 0.02468f, ATTR_ACC },
+		{ 0.00753f, ATTR_STA },
+		{ 0.00685f, ATTR_DRI },
+		{ 0.00596f, ATTR_AGI },
+		{ 0.00461f, ATTR_DET },
+		{ 0.00399f, ATTR_WOR },
+		{ 0.00371f, ATTR_ANT },
+		{ 0.00342f, ATTR_CNT },
+		{ 0.00303f, ATTR_BAL },
+		{ 0.00283f, ATTR_CON },
+		{ 0.00252f, ATTR_STR },
+		{ 0.00217f, ATTR_LON },
+		{ 0.00215f, ATTR_FIN },
+		{ 0.00192f, ATTR_HEA },
+		{ 0.00182f, ATTR_DEC },
+		{ 0.00154f, ATTR_CRO },
+		{ 0.00140f, ATTR_MAR },
+		{ 0.00122f, ATTR_FIR },
+		{ 0.00117f, ATTR_POS },
+		{ 0.00067f, ATTR_AGG },
+		{ 0.00049f, ATTR_LTH },
+		{ 0.00033f, ATTR_PAS },
+		{ 0.00012f, ATTR_TCK },
+		{ 0.00009f, ATTR_TEA },
+	};
+
+	if (player->positions[POSITION_CODE_DR] < MINIMUM_POSITIONAL_PROFICIENCY
+		&& player->positions[POSITION_CODE_DL] < MINIMUM_POSITIONAL_PROFICIENCY) {
+		return -INFINITY;
+	}
+
+	const uint8_t *attributes = player->attributes;
+	float score = 0.f;
+	for (size_t i = 0; i < sizeof(weights) / sizeof(*weights); ++i) {
+		score += weights[i].weight * ((float)attributes[weights[i].attribute] / 5.f - 10.f);
+	}
+
+	// Jumping Reach below 10 costs nothing more
+	return score + 0.01185f * ((float)(attributes[ATTR_JUM] > 50 ? attributes[ATTR_JUM] : 50) / 5.f - 10.f);
+}
