@@ -15,18 +15,6 @@
 #include <string.h>
 
 
-static const char *positionGroupedNames[POSITION_GROUPED_COUNT] = {
-	"Goalkeeper",
-	"Full back",
-	"Centre back",
-	"Wing back",
-	"Defensive midfielder",
-	"Midfielder",
-	"Winger",
-	"Attacking midfielder",
-	"Striker"
-};
-
 static void onPlayerInfoClicked(
 	GtkGestureClick *gesture,
 	int clickCount,
@@ -340,30 +328,16 @@ void ui_renderPlayerInfoWindow(WindowContext context) {
 	{
 		GtkBox *boxRoles = GTK_BOX(GTK_WIDGET(gtk_builder_get_object(context.builder, "box:top-roles")));
 		clearBox(boxRoles);
-		uint8_t i = 0;
-		while (i < POSITION_GROUPED_COUNT && player->ratings[i].value > 0.f) {
-			char valueBuffer[8] = {0};
-			snprintf(valueBuffer, 8, "%.1f", player->ratings[i].value);
-			GtkBox *parent = appendRole(boxRoles, positionGroupedNames[player->ratings[i].position], valueBuffer);
-
-			GtkWidget *progressBar = gtk_progress_bar_new();
-			gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(progressBar), player->ratings[i].value / 100.0f);
-			gtk_widget_add_css_class(progressBar, "role-bar");
-
-			gtk_box_append(parent, progressBar);
-
-			i++;
-		}
 
 		const struct {
 			const char *name;
 			float score;
 		} scores[] = {
-			{ "Advanced Forward", getAdvancedForwardScore(player) },
-			{ "Defensive Midfielder (support)", getDefensiveMidfielderScore(player) },
-			{ "Sweeper Keeper (defend)", getSweeperKeeperScore(player) },
-			{ "Ball Playing Defender (defend)", getBallPlayingDefenderScore(player) },
-			{ "Full-Back (attack)", getFullBackScore(player) },
+			{"Advanced Forward", getAdvancedForwardScore(player)},
+			{"Defensive Midfielder (support)", getDefensiveMidfielderScore(player)},
+			{"Sweeper Keeper (defend)", getSweeperKeeperScore(player)},
+			{"Ball Playing Defender (defend)", getBallPlayingDefenderScore(player)},
+			{"Full-Back (attack)", getFullBackScore(player)},
 		};
 		for (size_t s = 0; s < sizeof(scores) / sizeof(*scores); ++s) {
 			if (isfinite(scores[s].score)) {
