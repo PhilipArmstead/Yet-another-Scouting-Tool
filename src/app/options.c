@@ -19,84 +19,6 @@
 #define OPTIONS_PATH_BUFFER_SIZE (4096 - 12)
 #define OPTIONS_LINE_BUFFER_SIZE 512
 
-static const char *attributeNames[ATTRIBUTE_COUNT] = {
-	"Crossing",
-	"Dribbling",
-	"Finishing",
-	"Heading",
-	"LongShots",
-	"Marking",
-	"OffTheBall",
-	"Passing",
-	"PenaltyTaking",
-	"Tackling",
-	"Vision",
-	"Handling",
-	"AerialReach",
-	"CommandOfArea",
-	"Communication",
-	"Kicking",
-	"Throwing",
-	"Anticipation",
-	"Decisions",
-	"OneOnOnes",
-	"Positioning",
-	"Reflexes",
-	"FirstTouch",
-	"Technique",
-	"LeftFoot",
-	"RightFoot",
-	"Flair",
-	"CornerTaking",
-	"Teamwork",
-	"WorkRate",
-	"LongThrows",
-	"Eccentricity",
-	"RushingOut",
-	"Punching",
-	"Acceleration",
-	"FreeKickTaking",
-	"Strength",
-	"Stamina",
-	"Pace",
-	"JumpingReach",
-	"Leadership",
-	"Dirtiness",
-	"Balance",
-	"Bravery",
-	"Consistency",
-	"Aggression",
-	"Agility",
-	"ImportantMatches",
-	"InjuryProneness",
-	"Versatility",
-	"NaturalFitness",
-	"Determination",
-	"Composure",
-	"Concentration",
-	"Adaptability",
-	"Ambition",
-	"Loyalty",
-	"Pressure",
-	"Professionalism",
-	"Sportsmanship",
-	"Temperament",
-	"Controversy",
-};
-
-static const char *positionGroupedCodes[POSITION_GROUPED_COUNT + 1] = {
-	"GK",
-	"FB",
-	"CB",
-	"WB",
-	"DM",
-	"MC",
-	"W",
-	"AM",
-	"ST",
-	"General",
-};
-
 extern GameContext gameContext;
 
 // Resolved once at startup and reused by the watcher; empty if it could not be resolved.
@@ -114,27 +36,6 @@ typedef struct {
 	uint8_t positionCount;
 } FormationParser;
 
-typedef struct {
-	PositionWeights current;
-	bool haveCurrent;
-	bool inWeights;
-} RatingsParser;
-
-
-static char *trimLeadingWithIndentCount(char *text, uint8_t *indentLevel) {
-	while (true) {
-		if (*text == ' ') {
-			++*indentLevel;
-			++text;
-		} else if (*text == '\t') {
-			*indentLevel = *indentLevel + 2;
-			++text;
-		} else {
-			break;
-		}
-	}
-	return text;
-}
 
 static char *trimLeading(char *text) {
 	while (*text == ' ' || *text == '\t') {
@@ -239,25 +140,9 @@ static void formationParser_finalise(FormationParser *parser) {
 	*parser = (FormationParser){0};
 }
 
-static void ratingsParser_finalise(RatingsParser *parser) {
-	if (!parser->haveCurrent) {
-		return;
-	}
-
-	Options *options = &gameContext.options;
-	vector_push(options->weights, parser->current);
-	*parser = (RatingsParser){0};
-}
-
 static void formationParser_begin(FormationParser *parser) {
 	formationParser_finalise(parser);
 	*parser = (FormationParser){0};
-	parser->haveCurrent = true;
-}
-
-static void ratingsParser_begin(RatingsParser *parser) {
-	ratingsParser_finalise(parser);
-	*parser = (RatingsParser){0};
 	parser->haveCurrent = true;
 }
 
@@ -283,24 +168,6 @@ static void formationParser_positions(FormationParser *parser, char *value) {
 	}
 }
 
-static void formationParser_weight(RatingsParser *parser, const char *key, const char *value) {
-	for (uint8_t i = 0; i < ATTRIBUTE_COUNT; ++i) {
-		if (!strcasecmp(key, attributeNames[i])) {
-			vector_push(parser->current.weights, ((RatingWeight){.attribute = i, .weight = strtof(value, NULL)}));
-			return;
-		}
-	}
-}
-
-static inline PositionGrouped readRatingsPosition(const char *value) {
-	for (PositionGrouped i = 0; i < POSITION_GROUPED_COUNT; ++i) {
-		if (!strcasecmp(value, positionGroupedCodes[i])) {
-			return i;
-		}
-	}
-	return POSITION_GROUPED_COUNT;
-}
-
 static void formationParser_keyValue(FormationParser *parser, const char *key, char *value) {
 	if (!parser->haveCurrent) {
 		LOG_WARN("Ignoring formation field '%s' outside a list item", key);
@@ -318,37 +185,6 @@ static void formationParser_keyValue(FormationParser *parser, const char *key, c
 	}
 
 	LOG_WARN("Unrecognised formation field '%s'", key);
-}
-
-static void ratingsParser_keyValue(RatingsParser *parser, const char *key, char *value) {
-	if (!parser->haveCurrent) {
-		LOG_WARN("Ignoring ratings field '%s' outside a list item", key);
-		return;
-	}
-
-	if (!strcmp(key, "position")) {
-		parser->current.position = readRatingsPosition(value);
-		parser->inWeights = false;
-		return;
-	}
-
-	if (!strcmp(key, "scale")) {
-		parser->current.scale = strtof(value, NULL);
-		parser->inWeights = false;
-		return;
-	}
-
-	if (parser->inWeights) {
-		formationParser_weight(parser, key, value);
-		return;
-	}
-
-	if (!strcmp(key, "weights")) {
-		parser->inWeights = true;
-		return;
-	}
-
-	LOG_WARN("Unrecognised ratings field '%s'", key);
 }
 
 // Handles one indented line inside a `formations:` block.
@@ -375,33 +211,6 @@ static void formationParser_line(FormationParser *parser, char *cursor) {
 	formationParser_keyValue(parser, key, value);
 }
 
-
-// Handles one indented line inside a `ratings:` block.
-static void ratingsParser_line(RatingsParser *parser, char *cursor) {
-	if (cursor[0] == '-') {
-		if (!parser->inWeights) {
-			ratingsParser_begin(parser);
-		}
-		cursor = trimLeading(cursor + 1);
-		if (*cursor == '\0') {
-			return;
-		}
-	}
-
-	char *separator = strchr(cursor, ':');
-	if (!separator) {
-		LOG_WARN("Ignoring malformed ratings entry '%s'", cursor);
-		return;
-	}
-
-	*separator = '\0';
-	char *key = cursor;
-	char *value = trimLeading(separator + 1);
-	trimTrailing(key);
-	trimTrailing(value);
-	ratingsParser_keyValue(parser, key, value);
-}
-
 static void applyOption(const char *key, const char *value) {
 	if (!strcmp(key, "dark-mode")) {
 		bool darkMode = false;
@@ -416,17 +225,8 @@ static void applyOption(const char *key, const char *value) {
 	LOG_WARN("Unrecognised option key '%s'", key);
 }
 
-static void freeWeights(void) {
-	Options *options = &gameContext.options;
-	for (uint64_t i = 0; i < vector_length(options->weights); ++i) {
-		vector_free(options->weights[i].weights);
-	}
-	vector_free(options->weights);
-}
-
 static void setDefaults(void) {
 	Options *options = &gameContext.options;
-	freeWeights();
 	vector_free(options->formations);
 	memset(options, 0, sizeof(*options));
 	options->darkMode = false;
@@ -507,49 +307,6 @@ static void setDefaults(void) {
 			},
 			})
 	);
-
-	vector_push(options->weights, ((PositionWeights){.position = POSITION_GROUPED_GK, .scale = 1.1f, .weights = NULL}));
-	vector_push(
-		options->weights,
-		((PositionWeights){.position = POSITION_GROUPED_COUNT, .scale = 1.1f, .weights = NULL})
-	);
-
-	// Ref: https://fm-arena.com/find-comment/53835/
-	vector_push(options->weights[0].weights, ((RatingWeight){.attribute = ATTR_DET, .weight = 20}));
-	vector_push(options->weights[0].weights, ((RatingWeight){.attribute = ATTR_CON, .weight = 18.53f}));
-	vector_push(options->weights[0].weights, ((RatingWeight){.attribute = ATTR_REF, .weight = 19.35f}));
-	vector_push(options->weights[0].weights, ((RatingWeight){.attribute = ATTR_AER, .weight = 6.45f}));
-	vector_push(options->weights[0].weights, ((RatingWeight){.attribute = ATTR_AGI, .weight = 7.35f}));
-	vector_push(options->weights[0].weights, ((RatingWeight){.attribute = ATTR_PAC, .weight = 6.37f}));
-	vector_push(options->weights[0].weights, ((RatingWeight){.attribute = ATTR_ACC, .weight = 3.38f}));
-	vector_push(options->weights[0].weights, ((RatingWeight){.attribute = ATTR_INJ, .weight = -11.03f}));
-	vector_push(options->weights[0].weights, ((RatingWeight){.attribute = ATTR_DIR, .weight = -3.68f}));
-	vector_push(options->weights[0].weights, ((RatingWeight){.attribute = ATTR_FIR, .weight = 3.83f}));
-	vector_push(options->weights[0].weights, ((RatingWeight){.attribute = ATTR_WOR, .weight = 8.7f}));
-	vector_push(options->weights[0].weights, ((RatingWeight){.attribute = ATTR_JUM, .weight = 3.22f}));
-	vector_push(options->weights[0].weights, ((RatingWeight){.attribute = ATTR_STA, .weight = 7.35f}));
-	vector_push(options->weights[0].weights, ((RatingWeight){.attribute = ATTR_TEC, .weight = 3.53f}));
-	vector_push(options->weights[0].weights, ((RatingWeight){.attribute = ATTR_FLA, .weight = 11.03f}));
-	vector_push(options->weights[0].weights, ((RatingWeight){.attribute = ATTR_COM, .weight = 3.53f}));
-	vector_push(options->weights[0].weights, ((RatingWeight){.attribute = ATTR_PRE, .weight = 3.38f}));
-	vector_push(options->weights[0].weights, ((RatingWeight){.attribute = ATTR_PRO, .weight = 2.2f}));
-	vector_push(options->weights[0].weights, ((RatingWeight){.attribute = ATTR_NAT, .weight = 2.35f}));
-
-	vector_push(options->weights[1].weights, ((RatingWeight){.attribute = ATTR_PAC, .weight = 20}));
-	vector_push(options->weights[1].weights, ((RatingWeight){.attribute = ATTR_ACC, .weight = 19.26f}));
-	vector_push(options->weights[1].weights, ((RatingWeight){.attribute = ATTR_JUM, .weight = 9.15f}));
-	vector_push(options->weights[1].weights, ((RatingWeight){.attribute = ATTR_DRI, .weight = 3.04f}));
-	vector_push(options->weights[1].weights, ((RatingWeight){.attribute = ATTR_BAL, .weight = 3.03f}));
-	vector_push(options->weights[1].weights, ((RatingWeight){.attribute = ATTR_CON, .weight = 9.57f}));
-	vector_push(options->weights[1].weights, ((RatingWeight){.attribute = ATTR_ANT, .weight = 8.51f}));
-	vector_push(options->weights[1].weights, ((RatingWeight){.attribute = ATTR_DET, .weight = 9.25f}));
-	vector_push(options->weights[1].weights, ((RatingWeight){.attribute = ATTR_AGI, .weight = 3.40f}));
-	vector_push(options->weights[1].weights, ((RatingWeight){.attribute = ATTR_STA, .weight = 10.64f}));
-	vector_push(options->weights[1].weights, ((RatingWeight){.attribute = ATTR_DIR, .weight = 6.8f}));
-	vector_push(options->weights[1].weights, ((RatingWeight){.attribute = ATTR_CMP, .weight = 5.53f}));
-	vector_push(options->weights[1].weights, ((RatingWeight){.attribute = ATTR_WOR, .weight = 14.15f}));
-	vector_push(options->weights[1].weights, ((RatingWeight){.attribute = ATTR_PRE, .weight = 3.62f}));
-	vector_push(options->weights[1].weights, ((RatingWeight){.attribute = ATTR_INJ, .weight = -4.8f}));
 }
 
 // Writes the current in-memory defaults to a new options file so the user has one to edit.
@@ -574,24 +331,6 @@ static void writeDefaultOptions(const char *path) {
 			fprintf(file, " %s", positionCodeNames[options->formations[i].positions[j]]);
 		}
 		fputc('\n', file);
-	}
-
-	fputs("ratings:\n", file);
-	for (uint64_t i = 0; i < vector_length(options->weights); ++i) {
-		fprintf(file, "  - position: %s\n", positionGroupedCodes[options->weights[i].position]);
-		fprintf(file, "    scale: %.2f\n", options->weights[i].scale);
-		fputs("    weights:\n", file);
-		bool isFirstAttribute = true;
-		for (uint64_t j = 0; j < vector_length(options->weights[i].weights); ++j) {
-			const float weight = options->weights[i].weights[j].weight;
-			const uint8_t attribute = options->weights[i].weights[j].attribute;
-			if (isFirstAttribute) {
-				fprintf(file, "      - %s: %.2f\n", attributeNames[attribute], weight);
-				isFirstAttribute = false;
-			} else {
-				fprintf(file, "        %s: %.2f\n", attributeNames[attribute], weight);
-			}
-		}
 	}
 
 	fclose(file);
@@ -628,7 +367,7 @@ void options_init(void) {
 }
 
 // Re-reads the options file from scratch, falling back to defaults for anything it no longer
-// defines, then repaints every open window so new formations and weights take effect immediately.
+// defines, then repaints every open window so new formations take effect immediately.
 static void reloadOptions(void *userData) {
 	(void)userData;
 
@@ -643,11 +382,6 @@ static void reloadOptions(void *userData) {
 	fclose(file);
 
 	LOG_INFO("Reloaded options from '%s'", optionsPath);
-
-	// Recalculate player ratings in case the option file's weights have changed
-	for (uint64_t i = 0; i < gameContext.playerCount; ++i) {
-		getSortedPositionRatings(&gameContext.players[i]);
-	}
 
 	ui_loadStylesheet(
 		gameContext.options.darkMode ? "styles-dark.css" : "styles-light.css",
@@ -672,18 +406,13 @@ void options_shutdown(void) {
 // Parses an already-opened options file into `gameContext.options`, overriding the defaults.
 static void parseOptionsFile(FILE *file) {
 	FormationParser formationParser = {0};
-	RatingsParser ratingsParser = {0};
 	bool inFormations = false;
 	bool inRatings = false;
 
 	char line[OPTIONS_LINE_BUFFER_SIZE];
 	while (fgets(line, sizeof(line), file)) {
 		const bool indented = line[0] == ' ' || line[0] == '\t';
-		uint8_t indentLevel = 0;
-		char *cursor = trimLeadingWithIndentCount(line, &indentLevel);
-		if (inRatings && indentLevel < 6) {
-			ratingsParser.inWeights = false;
-		}
+		char *cursor = trimLeading(line);
 		trimTrailing(cursor);
 
 		// Skip blank lines and comments without ending an open formations block.
@@ -703,14 +432,11 @@ static void parseOptionsFile(FILE *file) {
 			inFormations = false;
 		}
 
+		// Older options files have a `ratings:` block, which no longer does anything.
 		if (inRatings) {
 			if (indented) {
-				ratingsParser_line(&ratingsParser, cursor);
 				continue;
 			}
-
-			// A non-indented line ends the block; fall through to handle it as a top-level key.
-			ratingsParser_finalise(&ratingsParser);
 			inRatings = false;
 		}
 
@@ -741,11 +467,8 @@ static void parseOptionsFile(FILE *file) {
 		}
 
 		if (!strcmp(key, "ratings")) {
-			freeWeights();
+			LOG_INFO("Ignoring 'ratings': role weights can no longer be customised");
 			inRatings = true;
-			if (*value != '\0') {
-				LOG_WARN("Ignoring inline value for 'ratings'");
-			}
 			continue;
 		}
 
@@ -753,5 +476,4 @@ static void parseOptionsFile(FILE *file) {
 	}
 
 	formationParser_finalise(&formationParser);
-	ratingsParser_finalise(&ratingsParser);
 }

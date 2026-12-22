@@ -29,20 +29,17 @@ static int compareDepthRows(const void *a, const void *b) {
 	return rowA->player->uid < rowB->player->uid ? -1 : rowA->player->uid > rowB->player->uid;
 }
 
-/** The positions the window offers, in display order. Drives the toggles and the depth grids. */
+/**
+ * The positions the window offers, in display order. Drives the toggles and the depth grids. Positions with
+ * no role in getRatingForPosition() are left out.
+ */
 static const uint8_t positionFilters[] = {
 	POSITION_CODE_GK,
 	POSITION_CODE_DL,
 	POSITION_CODE_DC,
 	POSITION_CODE_DR,
-	POSITION_CODE_WBL,
 	POSITION_CODE_DM,
-	POSITION_CODE_WBR,
-	POSITION_CODE_ML,
-	POSITION_CODE_MC,
-	POSITION_CODE_MR,
 	POSITION_CODE_AML,
-	POSITION_CODE_AMC,
 	POSITION_CODE_AMR,
 	POSITION_CODE_ST,
 };
@@ -99,7 +96,6 @@ void ui_renderSquadDepthWindow(const WindowContext context) {
 	Player *players = snapshot != NULL ? snapshot->players : NULL;
 	const uint32_t playerCount = snapshot != NULL ? snapshot->count : 0;
 	for (uint32_t i = 0; i < playerCount; ++i) {
-		getSortedPositionRatings(&players[i]);
 		players[i].age = player_getAge(players[i].dateOfBirth);
 	}
 

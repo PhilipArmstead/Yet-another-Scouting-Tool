@@ -26,7 +26,6 @@ static inline void getPersonSurname(void *handle, uint64_t attributeBase, char s
 static inline void getPersonCommonName(void *handle, uint64_t attributeBase, char str[PERSON_COMMON_NAME_LENGTH]);
 static int64_t getClubIndexFromTeam(void *handle, uint64_t teamAddress);
 static uint64_t getPersonAddressFromUid(const ProcessContext *processContext, uint64_t uid);
-static float getRatingPerPosition(const Player *player, PositionGrouped position);
 
 // Assumes valid ProcessContext
 uint64_t getCurrentPersonUniqueId(const ProcessContext *processContext) {
@@ -190,7 +189,7 @@ Player getPlayer(
 	for (uint8_t i = TRUE_ATTRIBUTE_COUNT; i < ATTRIBUTE_COUNT; ++i) {
 		player.attributes[i] *= 5;
 	}
-	getSortedPositionRatings(&player);
+	getSortedRoleRatings(&player);
 
 	// Sharpness, fatigue, condition
 	readFromMemory(handle, playerAddress + PLAYER_OFFSET_SHARPNESS, 6, bytes);
@@ -354,91 +353,6 @@ static int64_t getClubIndexFromTeam(void *handle, const uint64_t teamAddress) {
 	const uint64_t clubAddress = hexBytesToInt(pointer, 8);
 	readFromMemory(handle, clubAddress + CLUB_OFFSET_ROW_ID, 4, pointer);
 	return (int64_t)hexBytesToInt(pointer, 4);
-}
-
-PositionWeights *getWeightsForPosition(const PositionGrouped position) {
-	uint64_t generalIndex = 0;
-	uint64_t matchingIndex = 0xFFFFFFFFFFFFFFFF;
-	for (uint64_t i = 0; i < vector_length(gameContext.options.weights); ++i) {
-		if (gameContext.options.weights[i].position == position) {
-			matchingIndex = i;
-			break;
-		}
-		if (gameContext.options.weights[i].position == POSITION_GROUPED_COUNT) {
-			generalIndex = i;
-		}
-	}
-
-	if (matchingIndex == 0xFFFFFFFFFFFFFFFF) {
-		matchingIndex = generalIndex;
-	}
-
-	return &gameContext.options.weights[matchingIndex];
-}
-
-static float getRatingPerPosition(const Player *player, const PositionGrouped position) {
-	/* Check positional proficiency */
-	int indices[5];
-	const int count = positionGroupToIndices(position, indices);
-	bool canPlay = false;
-	for (int i = 0; i < count; ++i) {
-		const int idx = indices[i];
-		if (player->positions[idx] >= MINIMUM_POSITIONAL_PROFICIENCY) {
-			canPlay = true;
-			break;
-		}
-	}
-	if (!canPlay) {
-		return 0.0f;
-	}
-
-	const PositionWeights *weights = getWeightsForPosition(position);
-	const float totalScale = weights->scale;
-	float rating = 0.0f;
-	for (uint64_t i = 0; i < vector_length(weights->weights); ++i) {
-		const RatingWeight ratingWeight = weights->weights[i];
-		const float value = ratingWeight.weight;
-		const uint8_t attribute = ratingWeight.attribute;
-		if (value > 0.1f || value < -0.1f) {
-			const float scaledValue = (float)player->attributes[attribute] / 100.f;
-			rating += value * scaledValue;
-		}
-	}
-
-	if (totalScale != 0.f) {
-		rating /= totalScale;
-	}
-
-	return rating;
-}
-
-void getSortedPositionRatings(Player *player) {
-	PositionGrouped i = 0;
-	PositionGrouped j = 0;
-	while (i < POSITION_GROUPED_COUNT) {
-		const float value = getRatingPerPosition(player, i);
-		if (value > 0.f) {
-			player->ratings[j].value = value;
-			player->ratings[j].position = i;
-			++j;
-		}
-		++i;
-	}
-
-	/* simple selection sort descending */
-	for (i = 0; i < POSITION_GROUPED_COUNT; ++i) {
-		PositionGrouped best = i;
-		for (j = i + 1; j < POSITION_GROUPED_COUNT; ++j) {
-			if (player->ratings[j].value > player->ratings[best].value) {
-				best = j;
-			}
-		}
-		if (best != i) {
-			const Rating tmp = player->ratings[i];
-			player->ratings[i] = player->ratings[best];
-			player->ratings[best] = tmp;
-		}
-	}
 }
 
 static uint64_t getPersonAddressFromUid(const ProcessContext *processContext, const uint64_t uid) {

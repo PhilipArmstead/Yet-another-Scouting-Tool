@@ -122,7 +122,9 @@ void search_findPlayers(void) {
 
 		if (
 			(options.filterMask & FILTER_HAS_MIN_RATING && player->ratings[0].value < options.minRating) ||
-			(options.filterMask & FILTER_HAS_MAX_RATING && player->ratings[0].value > options.maxRating)
+			(options.filterMask & FILTER_HAS_MAX_RATING && (
+				player->ratings[0].value > options.maxRating || player->ratings[0].value == CANNOT_PLAY_ROLE
+			))
 		) {
 			continue;
 		}

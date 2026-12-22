@@ -41,22 +41,19 @@ typedef struct {
 #define PERSON_SURNAME_LENGTH 32
 #define PERSON_COMMON_NAME_LENGTH 32
 
-typedef enum PositionGrouped {
-	POSITION_GROUPED_GK = 0,
-	POSITION_GROUPED_FB,
-	POSITION_GROUPED_CB,
-	POSITION_GROUPED_WB,
-	POSITION_GROUPED_DM,
-	POSITION_GROUPED_MC,
-	POSITION_GROUPED_W,
-	POSITION_GROUPED_AM,
-	POSITION_GROUPED_ST,
-	POSITION_GROUPED_COUNT,
-} PositionGrouped;
+typedef enum Role {
+	ROLE_SWEEPER_KEEPER = 0,
+	ROLE_FULL_BACK,
+	ROLE_BALL_PLAYING_DEFENDER,
+	ROLE_DEFENSIVE_MIDFIELDER,
+	ROLE_INSIDE_FORWARD,
+	ROLE_ADVANCED_FORWARD,
+	ROLE_COUNT,
+} Role;
 
 typedef struct {
-	float value;
-	PositionGrouped position;
+	float value; // CANNOT_PLAY_ROLE if the player can't play it
+	Role role;
 } Rating;
 
 typedef struct {
@@ -93,7 +90,7 @@ typedef struct {
 
 typedef struct {
 	uint8_t attributes[ATTRIBUTE_COUNT];
-	Rating ratings[POSITION_GROUPED_COUNT];
+	Rating ratings[ROLE_COUNT]; // best first
 	char forename[PERSON_FORENAME_LENGTH + 1];
 	char surname[PERSON_SURNAME_LENGTH + 1];
 	char commonName[PERSON_COMMON_NAME_LENGTH + 1];

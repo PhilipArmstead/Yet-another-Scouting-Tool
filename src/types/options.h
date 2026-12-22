@@ -13,18 +13,6 @@ typedef struct {
 } Formation;
 
 typedef struct {
-	float weight;
-	uint8_t attribute;
-} RatingWeight;
-
-typedef struct {
-	RatingWeight *weights;
-	PositionGrouped position; // POSITION_GROUPED_COUNT means all roles unless otherwise explicitly defined
-	float scale;
-} PositionWeights;
-
-typedef struct {
 	Formation *formations;
-	PositionWeights *weights;
 	bool darkMode;
 } Options;

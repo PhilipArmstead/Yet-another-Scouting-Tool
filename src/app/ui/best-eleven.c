@@ -23,7 +23,8 @@ typedef struct {
 	bool excludeInjured;
 } BestElevenFilters;
 
-#define INFEASIBLE_COST 1e9f
+// Far above any total of ratings, but small enough that floats this size still resolve hundredths
+#define INFEASIBLE_COST 1000.f
 
 static float getPlayerPositionalRating(const Player *player, PositionCode position);
 static void hungarian(float **matrix, uint32_t n, uint32_t *outAssignment);
@@ -89,13 +90,6 @@ void ui_renderBestElevenWindow(const WindowContext context) {
 	}
 	for (uint64_t i = 0; i < vector_length(gameContext.options.formations); ++i) {
 		gtk_string_list_append(formationList, gameContext.options.formations[i].name);
-	}
-
-	const PlayerSnapshot *snapshot = context.data;
-	Player *players = snapshot != NULL ? snapshot->players : NULL;
-	const uint32_t playerCount = snapshot != NULL ? snapshot->count : 0;
-	for (uint32_t i = 0; i < playerCount; ++i) {
-		getSortedPositionRatings(&players[i]);
 	}
 
 	renderBestElevenTable(context);
@@ -202,7 +196,7 @@ static void renderBestElevenTable(const WindowContext context) {
 
 			// Rating
 			char ratingBuffer[FORMATTER_RATING_SIZE];
-			formatter_formatRating(player->ratings[0].value, ratingBuffer);
+			formatter_formatRating(rows[i].rating, ratingBuffer);
 			gtk_label_set_markup(GTK_LABEL(widgetLabelRating), ratingBuffer);
 			gtk_label_set_xalign(GTK_LABEL(widgetLabelRating), 1.f);
 
@@ -234,7 +228,7 @@ static void renderBestElevenTable(const WindowContext context) {
 
 
 			++playerIncludedCount;
-			ratingTotal += player->ratings[0].value;
+			ratingTotal += rows[i].rating;
 
 			GtkGesture *gesture = gtk_gesture_click_new();
 			gtk_widget_add_controller(widgetLabelPlayer, GTK_EVENT_CONTROLLER(gesture));
@@ -382,19 +376,16 @@ static void hungarian(float **matrix, const uint32_t n, uint32_t *outAssignment)
 }
 
 /**
- * Returns a player's rating for the grouped role that owns `position`, or
- * INFEASIBLE_COST if the player is not sufficiently proficient in `position`
- * or has no rating for the corresponding role. Higher is better.
+ * Returns a player's rating for the role that goes with `position`, or
+ * CANNOT_PLAY_ROLE if the player is not sufficiently proficient in `position`
+ * or the position has no role yet. Higher is better.
  */
 static float getPlayerPositionalRating(const Player *player, const PositionCode position) {
 	if (player->positions[position] < MINIMUM_POSITIONAL_PROFICIENCY) {
-		return INFEASIBLE_COST;
+		return CANNOT_PLAY_ROLE;
 	}
 
-	// A zero rating means the role was never scored for this player, i.e. they cannot fill it.
-	const float rating = getRatingForPosition(player, position);
-
-	return rating > 0.f ? rating : INFEASIBLE_COST;
+	return getRatingForPosition(player, position);
 }
 
 /**
@@ -435,7 +426,7 @@ static void insertTopK(
  * Assigns players from `players` to each slot in `positions` so as to maximise
  * the cumulative positional rating. A player is eligible for a slot only if they
  * meet MINIMUM_POSITIONAL_PROFICIENCY for the slot's position and have a rating
- * for the grouped role that owns it. Eligible cost = −rating (minimisation ≡
+ * for the role that goes with it. Eligible cost = −rating (minimisation ≡
  * maximisation); ineligible/empty cost is chosen so the solver never prefers it
  * over a real, higher-rated candidate.
  *
@@ -509,7 +500,7 @@ static void assignFormation(
 			}
 
 			const float rating = getPlayerPositionalRating(player, position);
-			if (rating >= INFEASIBLE_COST) {
+			if (rating == CANNOT_PLAY_ROLE) {
 				continue;
 			}
 			insertTopK(topIndices, topValues, &topCount, FORMATION_POSITION_COUNT, j, rating);
@@ -525,9 +516,9 @@ static void assignFormation(
 
 	// Square cost matrix over slots (rows) and candidates (cols), padded so the
 	// solver always finds a perfect matching. Real eligible pairs get −rating so
-	// minimisation maximises total rating; ineligible pairs get INFEASIBLE_COST;
-	// padding (dummy rows / empty cols) costs 0 so it is only ever used when no
-	// feasible candidate remains.
+	// minimisation maximises total rating; ineligible pairs and empty cols get
+	// INFEASIBLE_COST, so a slot is only left empty when no feasible candidate
+	// remains. Dummy rows cost 0.
 	const uint32_t dim = candidateCount > FORMATION_POSITION_COUNT ? candidateCount : FORMATION_POSITION_COUNT;
 
 	float **matrix = malloc(dim * sizeof(float*));
@@ -536,9 +527,10 @@ static void assignFormation(
 		for (uint32_t j = 0; j < dim; ++j) {
 			if (i < FORMATION_POSITION_COUNT && j < candidateCount) {
 				const float rating = getPlayerPositionalRating(&players[candidates[j]], positions[i]);
-				matrix[i][j] = rating >= INFEASIBLE_COST ? INFEASIBLE_COST : -rating;
+				matrix[i][j] = rating == CANNOT_PLAY_ROLE ? INFEASIBLE_COST : -rating;
 			} else {
-				matrix[i][j] = 0.f;
+				// Ratings can be negative, so a free empty slot would beat a weak player
+				matrix[i][j] = i < FORMATION_POSITION_COUNT ? INFEASIBLE_COST : 0.f;
 			}
 		}
 	}
@@ -554,7 +546,7 @@ static void assignFormation(
 
 		const Player *player = &players[candidates[col]];
 		const float rating = getPlayerPositionalRating(player, positions[i]);
-		if (rating >= INFEASIBLE_COST) {
+		if (rating == CANNOT_PLAY_ROLE) {
 			LOG_DEBUG("No player is eligible for position \"%s\"", positionCodeNames[positions[i]]);
 			continue;
 		}

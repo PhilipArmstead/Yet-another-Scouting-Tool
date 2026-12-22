@@ -109,7 +109,6 @@ void ui_renderPlayerInfoWindow(WindowContext context) {
 		return;
 	}
 
-	getSortedPositionRatings(&snapshot->players[0]);
 	const Player *player = &snapshot->players[0];
 
 	// Player name
@@ -177,11 +176,13 @@ void ui_renderPlayerInfoWindow(WindowContext context) {
 		gtk_label_set_text(clubNameLabel, club != NULL ? club->name : "");
 	}
 
-	const PositionWeights *positionWeights = getWeightsForPosition(player->ratings[0].position);
+	// Attributes are highlighted by how much they matter in the player's best role
+	float weights[ATTRIBUTE_COUNT] = {0};
 	float max = 0;
-	for (uint64_t i = 0; i < vector_length(positionWeights->weights); ++i) {
-		if (positionWeights->weights[i].weight > max) {
-			max = positionWeights->weights[i].weight;
+	if (player->ratings[0].value != CANNOT_PLAY_ROLE) {
+		for (uint8_t i = 0; i < ATTRIBUTE_COUNT; ++i) {
+			weights[i] = getRoleWeight(player->ratings[0].role, i);
+			max = fmaxf(max, weights[i]);
 		}
 	}
 
@@ -198,16 +199,11 @@ void ui_renderPlayerInfoWindow(WindowContext context) {
 		widget = GTK_WIDGET(gtk_builder_get_object(context.builder, widgetId));																\
 		gtk_widget_remove_css_class(widget, "attribute-row--high");																						\
 		gtk_widget_remove_css_class(widget, "attribute-row--mid");																						\
-		for (size_t weightIndex = 0; weightIndex < vector_length(positionWeights->weights); ++weightIndex) {	\
-			if (positionWeights->weights[weightIndex].attribute == attributeIndex) {												\
-				if (positionWeights->weights[weightIndex].weight > max * 0.5f) {																\
-					gtk_widget_add_css_class(widget, "attribute-row--high");																				\
-				} else if (positionWeights->weights[weightIndex].weight > max * 0.15f) {												\
-					gtk_widget_add_css_class(widget, "attribute-row--mid");																					\
-				}																																																	\
-				break;																																														\
-			}																																																		\
-		}																																																			\
+		if (weights[attributeIndex] > max * 0.5f) {																																			\
+			gtk_widget_add_css_class(widget, "attribute-row--high");																												\
+		} else if (weights[attributeIndex] > max * 0.15f) {																															\
+			gtk_widget_add_css_class(widget, "attribute-row--mid");																												\
+		}																																																								\
 	}
 
 	// Ability scores
@@ -329,25 +325,21 @@ void ui_renderPlayerInfoWindow(WindowContext context) {
 		GtkBox *boxRoles = GTK_BOX(GTK_WIDGET(gtk_builder_get_object(context.builder, "box:top-roles")));
 		clearBox(boxRoles);
 
-		const struct {
-			const char *name;
-			float score;
-		} scores[] = {
-			{"Advanced Forward", getAdvancedForwardScore(player)},
-			{"Defensive Midfielder (support)", getDefensiveMidfielderScore(player)},
-			{"Sweeper Keeper (defend)", getSweeperKeeperScore(player)},
-			{"Ball Playing Defender (defend)", getBallPlayingDefenderScore(player)},
-			{"Full-Back (attack)", getFullBackScore(player)},
+		static const char *roleNames[ROLE_COUNT] = {
+			[ROLE_SWEEPER_KEEPER] = "Sweeper Keeper (defend)",
+			[ROLE_FULL_BACK] = "Full-Back (attack)",
+			[ROLE_BALL_PLAYING_DEFENDER] = "Ball Playing Defender (defend)",
+			[ROLE_DEFENSIVE_MIDFIELDER] = "Defensive Midfielder (support)",
+			[ROLE_INSIDE_FORWARD] = "Inside Forward",
+			[ROLE_ADVANCED_FORWARD] = "Advanced Forward",
 		};
-		for (size_t s = 0; s < sizeof(scores) / sizeof(*scores); ++s) {
-			if (isfinite(scores[s].score)) {
-				char scoreBuffer[16];
-				snprintf(scoreBuffer, sizeof(scoreBuffer), "%+.2f", scores[s].score);
-				gtk_widget_set_tooltip_text(
-					GTK_WIDGET(appendRole(boxRoles, scores[s].name, scoreBuffer)),
-					"Expected change in the team's goal difference per match, against a player with 10 in every attribute"
-				);
-			}
+		for (uint32_t i = 0; i < ROLE_COUNT && player->ratings[i].value != CANNOT_PLAY_ROLE; ++i) {
+			char ratingBuffer[FORMATTER_RATING_PLAIN_SIZE];
+			formatter_formatRatingPlain(player->ratings[i].value, ratingBuffer);
+			gtk_widget_set_tooltip_text(
+				GTK_WIDGET(appendRole(boxRoles, roleNames[player->ratings[i].role], ratingBuffer)),
+				"Expected change in the team's goal difference per match, against a player with 10 in every attribute"
+			);
 		}
 	}
 }

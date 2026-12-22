@@ -11,6 +11,7 @@
 #include "app/player-table.h"
 #include "app/search-handler.h"
 #include "app/helpers/formatter.h"
+#include "app/helpers/ratings.h"
 #include "core/logger.h"
 #include "platform/platform.h"
 
@@ -459,8 +460,11 @@ static void cachePlayers(const uint8_t workerIndex) {
 #else
 	Player playerVini = PLAYER_VINI;
 	playerVini.injury.nameIndex = injuryNames_intern(MOCK_INJURY_NAME, sizeof(MOCK_INJURY_NAME) - 1);
-	const Player playerJeff = PLAYER_JEFF;
-	const Player playerGk = PLAYER_GK;
+	Player playerJeff = PLAYER_JEFF;
+	Player playerGk = PLAYER_GK;
+	getSortedRoleRatings(&playerVini);
+	getSortedRoleRatings(&playerJeff);
+	getSortedRoleRatings(&playerGk);
 	const uint64_t start = stagingPlayerCount * workerIndex / PLAYERS_THREAD_COUNT;
 	const uint64_t end = stagingPlayerCount * (workerIndex + 1) / PLAYERS_THREAD_COUNT;
 	for (uint64_t i = start; i < end; i++) {

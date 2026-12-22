@@ -5,6 +5,7 @@
 #include "app/player.h"
 #include "app/mocks.h"
 #include "app/ui.h"
+#include "app/helpers/ratings.h"
 #include "core/logger.h"
 
 
@@ -33,7 +34,8 @@ static void showPlayerById(const uint64_t uniqueId) {
 	LOG_INFO("Searching for Player Unique ID: %" PRIu64, uniqueId);
 
 #ifdef PLAYER_BY_ID
-	const Player player = PLAYER_BY_ID;
+	Player player = PLAYER_BY_ID;
+	getSortedRoleRatings(&player);
 #else
 	const Player player = getPlayerById(&processContext, uniqueId);
 #endif

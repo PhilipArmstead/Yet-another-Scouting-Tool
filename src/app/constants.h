@@ -3,10 +3,15 @@
 
 #pragma once
 
+#include <float.h>
+
 #define RESOURCE_BASE "/com/philarmstead/yast"
 
 #define MINIMUM_POSITIONAL_PROFICIENCY 15
-#define MAX_RATING_VALUE 120.f
+// Ratings are coloured on a scale from -MAX_RATING_VALUE to MAX_RATING_VALUE
+#define MAX_RATING_VALUE 2.f
+// Stored as the rating for any role a player can't play. Never show it.
+#define CANNOT_PLAY_ROLE (-FLT_MAX)
 
 // All *_PTR_BASE values are relative to the base address of the module (fm.exe)
 

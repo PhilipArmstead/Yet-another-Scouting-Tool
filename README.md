@@ -4,7 +4,7 @@ Yet another Scouting Tool
 # About
 
 This app reads player data from your running Football Manager 24 game and lets you search the player database. It also
-rates players according to customisable weights.
+rates players by how well they play specific roles.
 
 It has only been tested with
 the [Steam version of Football Manager 24](https://store.steampowered.com/app/2252570/Football_Manager_2024/), v24.4.2.
@@ -45,23 +45,26 @@ the [Steam version of Football Manager 24](https://store.steampowered.com/app/22
 
 ### Analyse players
 
-- See all the attributes for any player (including hidden and personality) as well as a competency rating for all
-  comfortable positions
-	- These competencies can be customised with either universal or per-position weights
+- See all the attributes for any player (including hidden and personality) as well as a rating for each role they can
+  play. The attributes that matter most in their best role are highlighted
 - See how effective each striker is as an Advanced Forward (the "AF" column in search results), each defensive
   midfielder as a Defensive Midfielder on a support duty (the "DM" column), each goalkeeper as a Sweeper Keeper on a
   defend duty (the "SK" column), each centre-back as a Ball Playing Defender on a defend duty (the "BPD" column), and
   each full-back as a Full-Back on an attack duty (the "FB" column)
 	- The centre-back score is for the one you send up for corners, so it favours Jumping Reach and Heading
 	- Each score is the expected change in the team's goal difference per match, against a player with 10 in every
-	  attribute. Its weights were measured in FM24's match engine and, unlike the competency ratings, can't be customised
+	  attribute. Its weights were measured in FM24's match engine
+	- The "Rating" column is the player's best score. It is blank for players who can't play any of these roles
+	- Wingers (AML/AMR) are rated as an Inside Forward, which is still in development, so they all score 0 for now
 
 ![Screenshot of player info](docs/player-info.png?v=1)
 
 ### Analyse a squad
 
-- Assemble the best XI from all players in search results, for a given formation, based on player competency ratings
-- View squad depth, outlining the strength of your options across all positions
+- Assemble the best XI from all players in search results, for a given formation, based on player role ratings
+- View squad depth, outlining the strength of your options in each position
+- Wing-backs, wide and central midfielders and central attacking midfielders have no role yet, so the best XI leaves
+  those slots empty and squad depth leaves those positions out
 
 ![Screenshot of best XI](docs/best-xi.png?v=1)
 ![Screenshot of squad depth](docs/squad-depth.png?v=1)

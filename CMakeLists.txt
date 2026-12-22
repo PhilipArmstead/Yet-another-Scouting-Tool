@@ -260,6 +260,11 @@ target_include_directories(development-test PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_compile_features(development-test PRIVATE c_std_99)
 target_link_libraries(development-test PRIVATE PkgConfig::GTK4)
 add_test(NAME development COMMAND development-test)
+add_executable(ratings-test EXCLUDE_FROM_ALL tests/ratings.c src/app/helpers/ratings.c)
+target_include_directories(ratings-test PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_compile_features(ratings-test PRIVATE c_std_99)
+target_link_libraries(ratings-test PRIVATE PkgConfig::GTK4)
+add_test(NAME ratings COMMAND ratings-test)
 
 add_custom_target(info
 	COMMAND ${CMAKE_COMMAND} -E echo "Generator: ${CMAKE_GENERATOR}"

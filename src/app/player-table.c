@@ -109,15 +109,15 @@ static void search_player_row_get_property(GObject *object, const guint property
 	} else if (propertyId == PROP_RATING) {
 		g_value_set_float(value, self->player->ratings[0].value);
 	} else if (propertyId == PROP_ADVANCED_FORWARD) {
-		g_value_set_float(value, getAdvancedForwardScore(self->player));
+		g_value_set_float(value, getRatingForRole(self->player, ROLE_ADVANCED_FORWARD));
 	} else if (propertyId == PROP_DEFENSIVE_MIDFIELDER) {
-		g_value_set_float(value, getDefensiveMidfielderScore(self->player));
+		g_value_set_float(value, getRatingForRole(self->player, ROLE_DEFENSIVE_MIDFIELDER));
 	} else if (propertyId == PROP_SWEEPER_KEEPER) {
-		g_value_set_float(value, getSweeperKeeperScore(self->player));
+		g_value_set_float(value, getRatingForRole(self->player, ROLE_SWEEPER_KEEPER));
 	} else if (propertyId == PROP_BALL_PLAYING_DEFENDER) {
-		g_value_set_float(value, getBallPlayingDefenderScore(self->player));
+		g_value_set_float(value, getRatingForRole(self->player, ROLE_BALL_PLAYING_DEFENDER));
 	} else if (propertyId == PROP_FULL_BACK) {
-		g_value_set_float(value, getFullBackScore(self->player));
+		g_value_set_float(value, getRatingForRole(self->player, ROLE_FULL_BACK));
 	} else {
 		G_OBJECT_WARN_INVALID_PROPERTY_ID(object, propertyId, pspec);
 	}
@@ -197,8 +197,8 @@ static void search_player_row_class_init(SearchPlayerRowClass *klass) {
 		"rating",
 		"Rating",
 		"Player's best rating",
-		0,
-		200,
+		-INFINITY,
+		INFINITY,
 		0,
 		G_PARAM_READABLE
 	);
@@ -332,6 +332,12 @@ static void onRatingSelectionChanged(GtkListItem *item, GParamSpec *pspec, gpoin
 static void setupRatingLabel(const GtkSignalListItemFactory *factory, GtkListItem *item, gpointer data) {
 	setupTextLabel(factory, item, data);
 	g_signal_connect(item, "notify::selected", G_CALLBACK(onRatingSelectionChanged), NULL);
+}
+
+static void printRoleRating(GtkWidget *label, const Player *player, const Role role) {
+	char buffer[FORMATTER_RATING_PLAIN_SIZE];
+	formatter_formatRatingPlain(getRatingForRole(player, role), buffer);
+	gtk_label_set_text(GTK_LABEL(label), buffer);
 }
 
 static void printNumeric(GtkWidget *label, const int64_t value) {
@@ -559,26 +565,20 @@ static void bindCellValue(const GtkSignalListItemFactory *factory, GtkListItem *
 			applyRating(GTK_LABEL(label), player->ratings[0].value, gtk_list_item_get_selected(item));
 			break;
 		case COLUMN_ADVANCED_FORWARD:
-		case COLUMN_DEFENSIVE_MIDFIELDER:
-		case COLUMN_SWEEPER_KEEPER:
-		case COLUMN_BALL_PLAYING_DEFENDER:
-		case COLUMN_FULL_BACK: {
-			const float score = columnId == COLUMN_ADVANCED_FORWARD
-				? getAdvancedForwardScore(player)
-				: columnId == COLUMN_DEFENSIVE_MIDFIELDER
-				? getDefensiveMidfielderScore(player)
-				: columnId == COLUMN_SWEEPER_KEEPER
-				? getSweeperKeeperScore(player)
-				: columnId == COLUMN_BALL_PLAYING_DEFENDER
-				? getBallPlayingDefenderScore(player)
-				: getFullBackScore(player);
-			char buffer[16] = {0};
-			if (isfinite(score)) {
-				snprintf(buffer, sizeof(buffer), "%+.2f", score);
-			}
-			gtk_label_set_text(GTK_LABEL(label), buffer);
+			printRoleRating(label, player, ROLE_ADVANCED_FORWARD);
 			break;
-		}
+		case COLUMN_DEFENSIVE_MIDFIELDER:
+			printRoleRating(label, player, ROLE_DEFENSIVE_MIDFIELDER);
+			break;
+		case COLUMN_SWEEPER_KEEPER:
+			printRoleRating(label, player, ROLE_SWEEPER_KEEPER);
+			break;
+		case COLUMN_BALL_PLAYING_DEFENDER:
+			printRoleRating(label, player, ROLE_BALL_PLAYING_DEFENDER);
+			break;
+		case COLUMN_FULL_BACK:
+			printRoleRating(label, player, ROLE_FULL_BACK);
+			break;
 		case COLUMN_VALUE:
 			printCurrency(label, player->guideValue);
 			break;

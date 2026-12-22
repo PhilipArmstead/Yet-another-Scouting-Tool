@@ -9,7 +9,6 @@
 #ifdef MOCKS_MODE
 #define PLAYER_VINI ((Player){ \
 	.attributes = { 68, 95, 83, 62, 62, 18, 86, 75, 59, 31, 73, 15, 5, 5, 5, 5, 10, 84, 81, 10, 47, 10, 73, 79, 100, 60, 80, 37, 63, 71, 24, 5, 5, 15, 93, 40, 61, 80, 88, 39, 69, 55, 79, 84, 69, 85, 88, 65, 25, 67, 78, 100, 75, 65, 15, 17, 12, 9, 14, 8, 4, 18 }, \
-	.ratings = { { .value = 81.53f, .position = POSITION_GROUPED_W }, { .value = 76.69f, .position = POSITION_GROUPED_ST } }, \
 	.commonName = "Vinícius Júnior", \
 	.forename = "Vinícius José", \
 	.surname = "Paixão de Oliveira Júnior", \
@@ -38,7 +37,6 @@
 	})
 #define PLAYER_JEFF ((Player){ \
 	.attributes = { 68, 95, 83, 62, 62, 18, 86, 75, 59, 31, 73, 15, 5, 5, 5, 5, 10, 84, 81, 10, 47, 10, 73, 79, 60, 100, 80, 37, 63, 71, 24, 5, 5, 15, 93, 40, 61, 80, 88, 39, 69, 55, 79, 84, 69, 85, 88, 65, 25, 67, 78, 100, 75, 65, 15, 17, 12, 9, 14, 8, 4, 18 }, \
-	.ratings = { { .value = 92.65f, .position = POSITION_GROUPED_W }, { .value = 90.58f, .position = POSITION_GROUPED_AM } }, \
 	.forename = "Jeff", \
 	.surname = "Jefferson", \
 	.nationality = { 189, 255, 255, 255 }, \
@@ -66,7 +64,6 @@
 	})
 #define PLAYER_GK ((Player){ \
 	.attributes = { 68, 95, 83, 62, 62, 18, 86, 75, 59, 31, 73, 15, 5, 5, 5, 5, 10, 84, 81, 10, 47, 10, 73, 79, 100, 24, 80, 37, 63, 71, 24, 5, 5, 15, 93, 40, 61, 80, 88, 39, 69, 55, 79, 84, 69, 85, 88, 65, 25, 67, 78, 100, 75, 65, 15, 17, 12, 9, 14, 8, 4, 18 }, \
-	.ratings = { { .value = 84.12f, .position = POSITION_GROUPED_GK } }, \
 	.forename = "Goal", \
 	.surname = "Keeper", \
 	.nationality = { 189, 255, 255, 255 }, \

@@ -10,6 +10,4 @@ Player getPlayer(void *handle, bool skipIsValidCheck, uint64_t personAddress, ui
 uint64_t getPersonAddressFromPlayerAddress(void *handle, uint64_t playerAddress);
 uint64_t getCurrentPersonUniqueId(const ProcessContext *processContext);
 Player getPlayerById(const ProcessContext *processContext, uint64_t uniqueId);
-PositionWeights *getWeightsForPosition(PositionGrouped position);
-void getSortedPositionRatings(Player *player);
 uint8_t player_getAge(Date dateOfBirth);

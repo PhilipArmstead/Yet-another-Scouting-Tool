@@ -106,16 +106,23 @@ RGB formatter_qualityColour(const uint8_t value) {
 }
 
 /**
- * Returns a string containing your rating, colourised on a scale of 1-120
+ * Returns a string containing your rating, colourised from -MAX_RATING_VALUE to MAX_RATING_VALUE, or an
+ * empty one for CANNOT_PLAY_ROLE
  * @param rating
  * @param outString - should be at least FORMATTER_RATING_SIZE bytes
  */
 void formatter_formatRating(const float rating, char *outString) {
-	const uint8_t value = (uint8_t)((rating < MAX_RATING_VALUE ? rating / MAX_RATING_VALUE : 1.f) * 120);
+	if (rating == CANNOT_PLAY_ROLE) {
+		outString[0] = '\0';
+		return;
+	}
+
+	const float clamped = fmaxf(-MAX_RATING_VALUE, fminf(rating, MAX_RATING_VALUE));
+	const uint8_t value = (uint8_t)((clamped + MAX_RATING_VALUE) / (2.f * MAX_RATING_VALUE) * 120.f);
 	snprintf(
 		outString,
 		FORMATTER_RATING_SIZE,
-		"<span foreground=\"%s\">%.2f%%</span>",
+		"<span foreground=\"%s\">%+.2f</span>",
 		qualityRampHex[value],
 		rating
 	);
@@ -129,7 +136,12 @@ void formatter_formatRating(const float rating, char *outString) {
  * @param outString - should be at least FORMATTER_RATING_PLAIN_SIZE bytes
  */
 void formatter_formatRatingPlain(const float rating, char *outString) {
-	snprintf(outString, FORMATTER_RATING_PLAIN_SIZE, "%.2f%%", rating);
+	if (rating == CANNOT_PLAY_ROLE) {
+		outString[0] = '\0';
+		return;
+	}
+
+	snprintf(outString, FORMATTER_RATING_PLAIN_SIZE, "%+.2f", rating);
 }
 
 /**
