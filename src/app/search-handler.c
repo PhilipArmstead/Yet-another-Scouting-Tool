@@ -159,4 +159,5 @@ void searchHandler_clearFilters(void) {
 	gtk_check_button_set_active(checks->shortlisted, FALSE);
 
 	gameContext.filterOptions.positions = 0;
+	gameContext.filterOptions.filterMask = 0;
 }
