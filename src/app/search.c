@@ -5,6 +5,7 @@
 #include "app/mocks.h"
 #include "app/shortlist.h"
 #include "core/logger.h"
+#include "helpers/interest.h"
 #include "helpers/vector-shared-pointer.h"
 #include "helpers/vector.h"
 #include "platform/platform.h"
@@ -125,6 +126,13 @@ void search_findPlayers(void) {
 			(options.filterMask & FILTER_HAS_MAX_RATING && (
 				player->ratings[0].value > options.maxRating || player->ratings[0].value == CANNOT_PLAY_ROLE
 			))
+		) {
+			continue;
+		}
+
+		if (
+			options.filterMask & FILTER_HAS_MIN_INTEREST &&
+			interest_getLevel(player, options.isLoan) < options.minInterest
 		) {
 			continue;
 		}

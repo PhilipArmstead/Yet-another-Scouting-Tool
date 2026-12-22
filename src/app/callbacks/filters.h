@@ -11,6 +11,8 @@
 BUILDER_CALLBACK void callbacks_onFiltersClear(void);
 BUILDER_CALLBACK void callbacks_onFilterRun(void);
 BUILDER_CALLBACK void callbacks_onPositionToggled(GtkCheckButton *button, gpointer data);
+BUILDER_CALLBACK void callbacks_onInterestSelected(void);
+BUILDER_CALLBACK void callbacks_onOfferToggled(void);
 BUILDER_CALLBACK gboolean callbacks_onFiltersKeypress(
 	GtkEventControllerKey *controller,
 	guint keyval,

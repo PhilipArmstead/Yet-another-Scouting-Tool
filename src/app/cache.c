@@ -5,12 +5,14 @@
 #include "app/callbacks.h"
 #include "app/config.h"
 #include "app/injury-names.h"
+#include "app/manager.h"
 #include "app/maths.h"
 #include "app/mocks.h"
 #include "app/player.h"
 #include "app/player-table.h"
 #include "app/search-handler.h"
 #include "app/helpers/formatter.h"
+#include "app/helpers/interest.h"
 #include "app/helpers/ratings.h"
 #include "core/logger.h"
 #include "platform/platform.h"
@@ -25,7 +27,6 @@ extern GameContext gameContext;
 
 static GThread *threads[THREAD_COUNT];
 static gint cacheInProgress = false;
-static uint8_t completedPlayerThreads = 0;
 static uint8_t completedThreads = 0;
 
 /**
@@ -172,7 +173,6 @@ void cache_clear(void) {
 
 	// Invalidates any publish already queued by a worker that finished before the join.
 	++cacheGeneration;
-	completedPlayerThreads = 0;
 
 	free(stagingPlayers);
 	stagingPlayers = NULL;
@@ -266,6 +266,16 @@ static void cacheNations(const uint32_t generation) {
 			4,
 			(uint8_t*)nations[i].code
 		);
+		// Both unique IDs are small enough for a byte
+		const uint64_t nationAddress = hexBytesToInt(nationBuffer, 8);
+		const uint64_t continentAddress = manager_readPointer(nationAddress + NATION_OFFSET_CONTINENT);
+		if (continentAddress) {
+			nations[i].continentId = readByte(processContext.handle, continentAddress + CONTINENT_OFFSET_UNIQUE_ID);
+		}
+		const uint64_t regionAddress = manager_readPointer(nationAddress + NATION_OFFSET_REGION);
+		if (regionAddress) {
+			nations[i].regionId = readByte(processContext.handle, regionAddress + CONTINENT_OFFSET_UNIQUE_ID);
+		}
 	}
 #else
 	const uint64_t nationCount = 251;
@@ -329,6 +339,7 @@ static void cacheClubs(const uint32_t generation) {
 		readFromMemory(processContext.handle, clubStart + i * CLUB_LIST_STRIDE, 8, clubBuffer);
 		const uint64_t clubAddress = hexBytesToInt(clubBuffer, 8);
 		clubs[i].address = clubAddress;
+		clubs[i].nationIndex = 0xFF;
 		readFromMemory(processContext.handle, clubAddress + CLUB_OFFSET_NAME, 8, bytes);
 		uint64_t namePointer = (uint32_t)hexBytesToInt(bytes, 8);
 		if (!namePointer || !readFromMemory(
@@ -361,11 +372,14 @@ static void cacheClubs(const uint32_t generation) {
 				1,
 				&clubs[i].trainingFacilities
 			);
+			readFromMemory(processContext.handle, facilitiesAddress + FACILITIES_OFFSET_SQUAD_STRENGTH, 4, bytes);
+			clubs[i].squadStrength = (int32_t)hexBytesToInt(bytes, 4);
 		}
 
 		readFromMemory(processContext.handle, clubAddress + CLUB_OFFSET_NATION, 8, bytes);
 		const uint64_t nationAddress = hexBytesToInt(bytes, 8);
 		if (nationAddress) {
+			clubs[i].nationIndex = readByte(processContext.handle, nationAddress + NATION_OFFSET_ROW_ID);
 			readFromMemory(processContext.handle, nationAddress + NATION_OFFSET_NATIONAL_TEAMS, 8, bytes);
 			const uint64_t nationalTeamsAddress = hexBytesToInt(bytes, 8);
 			if (nationalTeamsAddress) {
@@ -390,11 +404,22 @@ static void cacheClubs(const uint32_t generation) {
 		}
 		readFromMemory(processContext.handle, firstTeamAddress + TEAM_OFFSET_REPUTATION, 2, bytes);
 		clubs[i].reputation = (uint16_t)hexBytesToInt(bytes, 2);
-		readFromMemory(processContext.handle, firstTeamAddress + TEAM_OFFSET_CURRENT_LEAGUE, 8, bytes);
-		const uint64_t leagueAddress = hexBytesToInt(bytes, 8);
+		uint8_t leagueBuffer[16];
+		readFromMemory(processContext.handle, firstTeamAddress + TEAM_OFFSET_CURRENT_LEAGUE, 16, leagueBuffer);
+		const uint64_t leagueAddress = hexBytesToInt(leagueBuffer, 8);
+		const uint64_t nextLeagueAddress = hexBytesToInt(leagueBuffer + 8, 8);
+		const uint64_t divisionAddress = nextLeagueAddress ? nextLeagueAddress : leagueAddress;
+		clubs[i].divisionAddress = leagueAddress;
+		clubs[i].playingStyle = -1;
 		if (leagueAddress) {
+			clubs[i].playingStyle = manager_readPlayingStyle(firstTeamAddress);
 			readFromMemory(processContext.handle, leagueAddress + COMPETITION_OFFSET_REPUTATION, 2, bytes);
 			clubs[i].leagueReputation = (uint16_t)hexBytesToInt(bytes, 2);
+		}
+		if (divisionAddress) {
+			readFromMemory(processContext.handle, divisionAddress + COMPETITION_OFFSET_REPUTATION, 2, bytes);
+			clubs[i].divisionReputation = (uint16_t)hexBytesToInt(bytes, 2);
+			clubs[i].divisionLevel = (int8_t)readByte(processContext.handle, divisionAddress + COMPETITION_OFFSET_LEVEL);
 		}
 	}
 
@@ -487,6 +512,9 @@ void cache_run(void) {
 		return;
 	}
 
+	// The workers compare what they read with the user's club
+	manager_readClub(&gameContext.managedClub);
+
 	// Prepare player array for multithreaded writing
 #ifndef MOCKS_MODE
 	uint8_t bytes[8];
@@ -513,7 +541,6 @@ void cache_run(void) {
 	// Workers read the generation and the staging buffer, both of which are only ever written here
 	// and in cache_clear(), which joins every worker first.
 	++cacheGeneration;
-	completedPlayerThreads = 0;
 	completedThreads = 0;
 	g_atomic_int_set(&cacheInProgress, true);
 	for (uint8_t i = 0; i < THREAD_COUNT; i++) {
@@ -529,7 +556,6 @@ void cache_run(void) {
 static gboolean onWorkerComplete(gpointer userData) {
 	Worker *worker = userData;
 	const uint32_t generation = worker->generation;
-	const bool isPlayerWorker = worker->index >= NON_PLAYERS_THREAD_COUNT;
 	g_free(worker);
 
 	if (generation != cacheGeneration) {
@@ -537,16 +563,14 @@ static gboolean onWorkerComplete(gpointer userData) {
 		return G_SOURCE_REMOVE;
 	}
 
-	// Clearing this any earlier tells the still-running workers to abandon their lists.
-	if (++completedThreads == THREAD_COUNT) {
-		g_atomic_int_set(&cacheInProgress, false);
-	}
-
-	// Back in main thread; the players only become visible once every player worker has finished writing.
-	if (!isPlayerWorker || ++completedPlayerThreads < PLAYERS_THREAD_COUNT) {
+	// Clearing cacheInProgress any earlier tells the still-running workers to abandon their lists. The players
+	// also wait for the clubs and nations, which are published before their workers complete, to score interest.
+	if (++completedThreads < THREAD_COUNT) {
 		return G_SOURCE_REMOVE;
 	}
+	g_atomic_int_set(&cacheInProgress, false);
 
+	interest_update(stagingPlayers, stagingPlayerCount);
 	free(gameContext.players);
 	gameContext.players = stagingPlayers;
 	gameContext.playerCount = stagingPlayerCount;

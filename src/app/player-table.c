@@ -7,6 +7,7 @@
 #include "app/ui.h"
 #include "app/helpers/development.h"
 #include "app/helpers/formatter.h"
+#include "app/helpers/interest.h"
 #include "app/helpers/vector-shared-pointer.h"
 #include "app/helpers/vector.h"
 #include "core/logger.h"
@@ -42,6 +43,7 @@ enum {
 	PROP_DIFF,
 	PROP_POTENTIAL_CHANCE,
 	PROP_RATING,
+	PROP_INTEREST,
 	N_PROPS
 };
 
@@ -56,6 +58,7 @@ typedef enum {
 	COLUMN_POTENTIAL_CHANCE,
 	COLUMN_STATUS,
 	COLUMN_RATING,
+	COLUMN_INTEREST,
 	COLUMN_VALUE,
 	COLUMN_CLUB,
 	COLUMN_REPUTATION_HOME,
@@ -97,6 +100,11 @@ static void search_player_row_get_property(GObject *object, const guint property
 		g_value_set_float(value, getPotentialChance(self->player));
 	} else if (propertyId == PROP_RATING) {
 		g_value_set_float(value, self->player->ratings[0].value);
+	} else if (propertyId == PROP_INTEREST) {
+		// By level first, because players refuse at different scores
+		const bool isLoan = gameContext.filterOptions.isLoan;
+		const int32_t score = isLoan ? self->player->loanInterest : self->player->transferInterest;
+		g_value_set_int64(value, interest_getLevel(self->player, isLoan) * (INT64_C(1) << 32) + score);
 	} else {
 		G_OBJECT_WARN_INVALID_PROPERTY_ID(object, propertyId, pspec);
 	}
@@ -178,6 +186,16 @@ static void search_player_row_class_init(SearchPlayerRowClass *klass) {
 		"Player's best rating",
 		-INFINITY,
 		INFINITY,
+		0,
+		G_PARAM_READABLE
+	);
+
+	properties[PROP_INTEREST] = g_param_spec_int64(
+		"interest",
+		"Interest",
+		"Player's interest in joining the user's club",
+		INT64_MIN,
+		INT64_MAX,
 		0,
 		G_PARAM_READABLE
 	);
@@ -492,6 +510,13 @@ static void bindCellValue(const GtkSignalListItemFactory *factory, GtkListItem *
 		case COLUMN_RATING:
 			applyRating(GTK_LABEL(label), player->ratings[0].value, gtk_list_item_get_selected(item));
 			break;
+		case COLUMN_INTEREST:
+			gtk_label_set_text(
+				GTK_LABEL(label),
+				interest_getLevelName(interest_getLevel(player, gameContext.filterOptions.isLoan))
+			);
+			gtk_label_set_xalign(GTK_LABEL(label), 0);
+			break;
 		case COLUMN_VALUE:
 			printCurrency(label, player->guideValue);
 			break;
@@ -707,6 +732,12 @@ void playerTable_init(void) {
 		)
 	);
 
+	GtkSorter *interestSorter = GTK_SORTER(
+		gtk_numeric_sorter_new(
+			gtk_property_expression_new(SEARCH_TYPE_PLAYER_ROW, NULL, "interest")
+		)
+	);
+
 	GtkColumnView *table = GTK_COLUMN_VIEW(GTK_WIDGET(gtk_builder_get_object(gameContext.builder, "table:player-list")));
 	context.table = table;
 
@@ -722,6 +753,7 @@ void playerTable_init(void) {
 	gtk_column_view_append_column(table, createColumn("PA chance", COLUMN_POTENTIAL_CHANCE, potentialChanceSorter));
 	gtk_column_view_append_column(table, createColumn("Status", COLUMN_STATUS, NULL));
 	gtk_column_view_append_column(table, ratingColumn);
+	gtk_column_view_append_column(table, createColumn("Interest", COLUMN_INTEREST, interestSorter));
 	gtk_column_view_append_column(table, createColumn("Value", COLUMN_VALUE, NULL));
 	gtk_column_view_append_column(table, createColumn("Club", COLUMN_CLUB, NULL));
 	gtk_column_view_append_column(table, createColumn("Home rep", COLUMN_REPUTATION_HOME, NULL));

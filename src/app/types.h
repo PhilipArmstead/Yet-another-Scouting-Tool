@@ -35,6 +35,7 @@
 #define FILTER_HAS_NATIONALITY (1 << 17)
 #define FILTER_HAS_POSITION (1 << 18)
 #define FILTER_HAS_SHORTLIST (1 << 19)
+#define FILTER_HAS_MIN_INTEREST (1 << 20)
 
 #define POSITION_MASK_GK (1 << 0)
 #define POSITION_MASK_DL (1 << 1)
@@ -66,6 +67,8 @@ typedef struct {
 	uint8_t minPA;
 	uint8_t maxPA;
 	uint8_t nationalityIndex;
+	uint8_t minInterest; // an InterestLevel
+	bool isLoan; // whether interest means in a loan or a transfer
 } FilterOptions;
 
 typedef struct {
@@ -84,6 +87,7 @@ typedef struct {
 	GtkCheckButton *positionAMR;
 	GtkCheckButton *positionST;
 	GtkCheckButton *shortlisted;
+	GtkCheckButton *loan;
 } CheckBox;
 
 typedef enum {
@@ -102,6 +106,7 @@ typedef struct {
 
 typedef struct {
 	CheckBox checkboxes;
+	GtkDropDown *interestDropDown;
 	FilterBuffer filterBuffer;
 	FilterOptions filterOptions;
 	char gameVersion[GAME_STATUS_STRING_BUFFER_SIZE];
@@ -110,6 +115,7 @@ typedef struct {
 	SearchDatalist *nationalityDatalist;
 	SharedPointer *searchResults;
 	DateTime currentDate;
+	ManagedClub managedClub;
 	GtkBuilder *builder;
 	GtkApplication *app;
 	Club *clubs;

@@ -23,6 +23,7 @@ static gboolean onWindowClose(GtkWidget *widget, gpointer userData);
 static void onFilterTagClick(GtkWidget *self, GtkEntryBuffer *buffer);
 static void onEditableFilterTagClick(GtkWidget *self, GtkEditable *buffer);
 static void onPositionFilterTagClick(GtkWidget *self, GtkCheckButton *button);
+static void onInterestFilterTagClick(void);
 
 void ui_init(GtkApplication *app) {
 	ui_loadStylesheet("styles.css", GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
@@ -92,6 +93,8 @@ void ui_init(GtkApplication *app) {
 	check->positionAMR = GTK_CHECK_BUTTON(gtk_builder_get_object(b, "checkbox:position:amr"));
 	check->positionST = GTK_CHECK_BUTTON(gtk_builder_get_object(b, "checkbox:position:st"));
 	check->shortlisted = GTK_CHECK_BUTTON(gtk_builder_get_object(b, "checkbox:shortlisted"));
+	check->loan = GTK_CHECK_BUTTON(gtk_builder_get_object(b, "checkbox:interest:loan"));
+	gameContext.interestDropDown = GTK_DROP_DOWN(gtk_builder_get_object(b, "dropdown:interest"));
 
 	ui_presentWindow(context);
 }
@@ -305,6 +308,13 @@ void ui_createNationalityFilterTag(const char *name, GtkEditable *buffer) {
 	gtk_widget_set_name(tag.label, "tag:nationality");
 }
 
+void ui_createInterestFilterTag(const char *levelName, const bool isLoan) {
+	char textBuffer[40];
+	snprintf(textBuffer, sizeof(textBuffer), "%s ≥ %s", isLoan ? "Loan" : "Transfer", levelName);
+	const FilterTag tag = createFilterTag(textBuffer, true);
+	g_signal_connect(tag.closeButton, "clicked", G_CALLBACK(onInterestFilterTagClick), NULL);
+}
+
 void ui_createCheckFilterTag(const char *text, GtkCheckButton *button) {
 	const FilterTag tag = createFilterTag(text, true);
 	g_signal_connect(tag.closeButton, "clicked", G_CALLBACK(onPositionFilterTagClick), button);
@@ -359,6 +369,11 @@ static void onFilterTagClick(GtkWidget *self, GtkEntryBuffer *buffer) {
 static void onPositionFilterTagClick(GtkWidget *self, GtkCheckButton *button) {
 	(void)self;
 	gtk_check_button_set_active(button, FALSE);
+}
+
+// Rebuilds every tag, as above
+static void onInterestFilterTagClick(void) {
+	gtk_drop_down_set_selected(gameContext.interestDropDown, 0);
 }
 
 

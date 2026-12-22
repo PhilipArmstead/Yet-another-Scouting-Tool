@@ -116,6 +116,7 @@ add_executable(yast
 	src/app/cache.c
 	src/app/options.c
 	src/app/injury-names.c
+	src/app/manager.c
 	src/app/player-snapshot.c
 	src/app/player-table.c
 	src/app/player.c
@@ -134,6 +135,7 @@ add_executable(yast
 	src/app/helpers/formatter.c
 	src/app/helpers/game.c
 	src/app/helpers/icons.c
+	src/app/helpers/interest.c
 	src/app/helpers/ratings.c
 	src/app/helpers/vector-shared-pointer.c
 	src/app/ui/best-eleven.c
@@ -265,6 +267,10 @@ add_executable(ratings-test EXCLUDE_FROM_ALL tests/ratings.c src/app/helpers/rat
 target_include_directories(ratings-test PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(ratings-test PRIVATE PkgConfig::GTK4)
 add_test(NAME ratings COMMAND ratings-test)
+add_executable(interest-test EXCLUDE_FROM_ALL tests/interest.c src/app/helpers/interest.c)
+target_include_directories(interest-test PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(interest-test PRIVATE PkgConfig::GTK4)
+add_test(NAME interest COMMAND interest-test)
 
 add_custom_target(info
 	COMMAND ${CMAKE_COMMAND} -E echo "Generator: ${CMAKE_GENERATOR}"

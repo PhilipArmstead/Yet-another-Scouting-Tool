@@ -6,6 +6,7 @@
 #include "app/player-table.h"
 #include "app/search-handler.h"
 #include "app/ui.h"
+#include "app/helpers/interest.h"
 #include "app/helpers/vector.h"
 #include "core/logger.h"
 
@@ -39,6 +40,19 @@ BUILDER_CALLBACK void callbacks_onPositionToggled(GtkCheckButton *button, gpoint
 		playerTable_clear();
 	}
 
+	callbacks_updateFilterTags();
+}
+
+BUILDER_CALLBACK void callbacks_onInterestSelected(void) {
+	callbacks_onPositionToggled(NULL, NULL);
+}
+
+// The Interest column follows this switch, so even an unfiltered list needs drawing again
+BUILDER_CALLBACK void callbacks_onOfferToggled(void) {
+	searchHandler_cacheFilters();
+	if (gameContext.filterOptions.filterMask || vector_length(gameContext.searchResults->data) > 0) {
+		searchHandler_doSearch(false);
+	}
 	callbacks_updateFilterTags();
 }
 
@@ -182,6 +196,10 @@ void callbacks_updateFilterTags(void) {
 
 	if (options.filterMask & FILTER_HAS_SHORTLIST) {
 		ui_createCheckFilterTag("Shortlisted", gameContext.checkboxes.shortlisted);
+	}
+
+	if (options.filterMask & FILTER_HAS_MIN_INTEREST) {
+		ui_createInterestFilterTag(interest_getLevelName(options.minInterest), options.isLoan);
 	}
 
 	if (!options.filterMask && gameContext.searchResults != NULL && vector_length(gameContext.searchResults->data) > 0) {

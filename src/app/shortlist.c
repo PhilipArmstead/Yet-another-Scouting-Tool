@@ -3,6 +3,7 @@
 
 #include "shortlist.h"
 #include "app/constants.h"
+#include "app/manager.h"
 #include "app/maths.h"
 #include "app/types.h"
 #include "core/logger.h"
@@ -14,18 +15,10 @@
 
 extern ProcessContext processContext;
 
-static uint64_t readPointer(const uint64_t address) {
-	uint8_t bytes[8];
-	if (!readFromMemory(processContext.handle, address, 8, bytes)) {
-		return 0;
-	}
-	return hexBytesToInt(bytes, 8);
-}
-
 /** Reads a game vector of pointers ({start, end} at `address`). Returns its length, or 0 if it is empty or implausible. */
 static uint64_t readPointerVector(const uint64_t address, uint64_t **out) {
-	const uint64_t start = readPointer(address);
-	const uint64_t end = readPointer(address + 8);
+	const uint64_t start = manager_readPointer(address);
+	const uint64_t end = manager_readPointer(address + 8);
 	if (!start || end <= start || (end - start) % 8 || (end - start) / 8 > SHORTLIST_MAX_ENTRIES) {
 		return 0;
 	}
@@ -41,32 +34,6 @@ static uint64_t readPointerVector(const uint64_t address, uint64_t **out) {
 	return count;
 }
 
-static uint64_t getHumanAddress(void) {
-	const uint64_t client = readPointer(processContext.moduleBaseAddress + CLIENT_PTR_BASE);
-	const uint64_t clientHuman = client ? readPointer(client + CLIENT_OFFSET_CLIENT_HUMAN) : 0;
-	if (!clientHuman) {
-		return 0;
-	}
-
-	uint8_t bytes[4];
-	readFromMemory(processContext.handle, clientHuman + CLIENT_HUMAN_OFFSET_PERSON_ROW_ID, 4, bytes);
-	const uint64_t rowId = hexBytesToInt(bytes, 4);
-
-	const uint64_t peopleList = readPointer(processContext.moduleBaseAddress + PEOPLE_LIST_PTR_BASE);
-	const uint64_t peopleVector = peopleList ? readPointer(peopleList + PEOPLE_LIST_PTR_OFFSET_1) : 0;
-	if (!peopleVector) {
-		return 0;
-	}
-	const uint64_t peopleStart = readPointer(peopleVector + PEOPLE_LIST_PTR_OFFSET_2);
-	const uint64_t peopleEnd = readPointer(peopleVector + PEOPLE_LIST_PTR_OFFSET_3);
-	if (rowId >= (peopleEnd - peopleStart) / 8) {
-		return 0;
-	}
-
-	const uint64_t person = readPointer(peopleStart + rowId * 8);
-	return person ? person + (uint64_t)HUMAN_OFFSET_FROM_PERSON : 0;
-}
-
 static int compareUids(const void *a, const void *b) {
 	const uint32_t x = *(const uint32_t*)a;
 	const uint32_t y = *(const uint32_t*)b;
@@ -77,7 +44,7 @@ uint32_t *shortlist_readPlayerUids(void) {
 	uint32_t *uids = NULL;
 
 #if !defined(MOCKS_MODE) && !defined(PLAYER_BY_ID)
-	const uint64_t human = getHumanAddress();
+	const uint64_t human = manager_getAddress();
 	if (!human) {
 		LOG_WARN("Could not find the human manager, so no shortlist was read");
 		return NULL;
@@ -93,7 +60,7 @@ uint32_t *shortlist_readPlayerUids(void) {
 		uint64_t *entries = NULL;
 		const uint64_t entryCount = readPointerVector(shortlists[s] + SHORTLIST_OFFSET_ENTRIES, &entries);
 		for (uint64_t e = 0; e < entryCount; ++e) {
-			const uint64_t person = readPointer(entries[e] + SHORTLIST_ENTRY_OFFSET_PERSON);
+			const uint64_t person = manager_readPointer(entries[e] + SHORTLIST_ENTRY_OFFSET_PERSON);
 			uint8_t bytes[4];
 			if (person && readFromMemory(processContext.handle, person + PERSON_OFFSET_UNIQUE_ID, 4, bytes)) {
 				vector_push(uids, (uint32_t)hexBytesToInt(bytes, 4));

@@ -121,6 +121,8 @@
 #define PERSON_OFFSET_ROW_ID 0x08
 #define PERSON_OFFSET_UNIQUE_ID 0x0C
 #define PERSON_OFFSET_RANDOM_ID 0x10
+// Bit 0x01 = retiring at the end of the season
+#define PERSON_OFFSET_FLAGS 0x18
 // One byte: 0x02 = male, 0x12 = female
 #define PERSON_OFFSET_GENDER 0x19
 // 0x40 B8 1A E7 07 Some sort of date?
@@ -149,10 +151,31 @@
 #define PERSON_OFFSET_RELATIONSHIPS 0x80
 #define PERSON_OFFSET_CITY_OF_BIRTH 0x88
 #define PERSON_OFFSET_CONTRACTS 0xC8
+// (0x00 from here is start, 0x08 from here is end) of pointers to career plans; often null
+#define PERSON_OFFSET_CAREER_PLANS 0xF8
+#define PERSON_OFFSET_PREVIOUS_CLUB 0x138
+// When he joined his club, or left his last one if he's unemployed
+#define PERSON_OFFSET_DATE_JOINED 0x14C
+
+/** Career plan */
+// A pointer to the target if TARGET_KIND is 2, otherwise the target's unique ID
+#define CAREER_PLAN_OFFSET_TARGET 0x00
+// 1 = wants to go there, 2 or 7 = won't go there
+#define CAREER_PLAN_OFFSET_VERDICT 0x08
+// 1 = now
+#define CAREER_PLAN_OFFSET_WHEN 0x09
+// 3 = club, 5 = continent, 10 = nation, 25 = competition
+#define CAREER_PLAN_OFFSET_TYPE 0x0B
+#define CAREER_PLAN_OFFSET_TARGET_KIND 0x0C
+#define CAREER_PLAN_SIZE 0x10
 
 /** Player definition */
 // (0x00 from here is start, 0x08 from here is end)
 #define PLAYER_OFFSET_INJURY_POINTER 0xF8
+// Null if he has no recent matches
+#define PLAYER_OFFSET_RECENT_MATCHES 0x108
+// Null if he has never played a senior match
+#define PLAYER_OFFSET_CAREER_TOTALS 0x110
 // The team he trains with, so the loan club's while he's on loan
 #define PLAYER_OFFSET_TEAM 0x130
 #define PLAYER_OFFSET_WEIGHT 0x14C
@@ -161,6 +184,8 @@
 #define PLAYER_OFFSET_DEVELOPMENT_FLAGS 0x1BE
 #define PLAYER_OFFSET_GUIDE_VALUE 0x1D0
 #define PLAYER_OFFSET_TRANSFER_VALUE 0x1D4
+#define PLAYER_OFFSET_BASE_VALUE 0x1E0
+#define PLAYER_OFFSET_ASKING_VALUE 0x1E4
 #define PLAYER_OFFSET_SHARPNESS 0x1F4
 // negative for some reason; 0 is best
 #define PLAYER_OFFSET_FATIGUE 0x1F6
@@ -245,6 +270,8 @@
 #define PLAYER_OFFSET_HAPPINESS 0x25F
 // 1-4 stop CA at 70%, 75%, 85% or 95% of PA; 5 = no cap; 0 = not rolled until his first monthly development
 #define PLAYER_OFFSET_ABILITY_CAP_TIER 0x263
+// How good he looks like becoming, on the CA scale
+#define PLAYER_OFFSET_PERCEIVED_POTENTIAL 0x265
 // 0x01 = right
 // 0x02 = left
 // 0x03 = right/central
@@ -323,20 +350,43 @@
 #define ABILITY_CA 0
 #define ABILITY_PA 2
 
+/** Career totals */
+#define CAREER_TOTALS_OFFSET_APPEARANCES 0x0A
+
+/** Recent matches */
+// 2 bytes each: match rating x 10 (7 bits), level of the match (5 bits), last digit of the year (4 bits)
+#define RECENT_MATCHES_OFFSET_RATINGS 0x88
+#define RECENT_MATCHES_COUNT 16
+
+/** Average match rating across the whole game */
+#define AVERAGE_RATING_PTR_BASE 0x64337C8
+#define AVERAGE_RATING_OFFSET_TOTAL 0x10
+#define AVERAGE_RATING_OFFSET_COUNT 0x14
+
 /** Contract */
-// 0xB8 bytes long
+#define CONTRACT_SIZE 0xB8
 #define CONTRACTS_OFFSET_PERSON 0x08
 #define CONTRACTS_OFFSET_TEAM 0x10
 #define CONTRACTS_OFFSET_WEEKLY_WAGE 0x18
 // 1 = player, 2 = coach, 3 = player/coach
 #define CONTRACTS_OFFSET_JOB_TYPE 0x1C
+// Bit 0x08 = renews itself, so it always has a year left
+#define CONTRACTS_OFFSET_FLAGS 0x23
 #define CONTRACTS_OFFSET_LOYALTY_BONUS 0x30
 #define CONTRACTS_OFFSET_START_DATE 0x3C
 #define CONTRACTS_OFFSET_END_DATE 0x40
+#define CONTRACTS_OFFSET_LISTED_DATE 0x48
+// The playing time shown in game, 1-22 (1 = star player)
+#define CONTRACTS_OFFSET_SHOWN_STATUS 0x4C
 // 0 = not listed, 1 = transfer listed, 2 = loan listed, 8 = transfer listed by request, 16 = not for sale, 64 = not for loan
 #define CONTRACTS_OFFSET_TRANSFER_STATUS 0x4F
+#define CONTRACT_FLAG_TRANSFER_LISTED 0x01
+#define CONTRACT_FLAG_LOAN_LISTED 0x02
+#define CONTRACT_FLAG_LISTED_BY_REQUEST 0x08
+#define CONTRACT_FLAG_AVAILABLE 0x20
 // -100 to 100: rises with minutes played, falls when he's fit but left out
 #define CONTRACTS_OFFSET_PLAYING_TIME 0x53
+#define CONTRACTS_OFFSET_CUP_PLAYING_TIME 0x54
 #define CONTRACTS_OFFSET_SQUAD_NUMBER 0x55
 // 0 is part-time, 1 is full time, 2 is amateur, 3 is youth, 4 is non-contract
 #define CONTRACTS_OFFSET_CONTRACT_TYPE 0xB3
@@ -358,6 +408,7 @@
 #define NATION_OFFSET_DEMONYM 0x30
 #define NATION_OFFSET_CAPITAL_CITY 0xE8
 #define NATION_OFFSET_CONTINENT 0xF0
+#define NATION_OFFSET_REGION 0xF8
 #define NATION_OFFSET_NATIONAL_TEAMS 0x108
 
 /** National teams */
@@ -366,12 +417,16 @@
 
 /** Relationships */
 #define RELATIONSHIP_OFFSET_TARGET_ADDRESS 0x00
+#define RELATIONSHIP_STRIDE 0x10
 #define RELATIONSHIP_OFFSET_TYPE 0x0A
+#define RELATIONSHIP_OFFSET_SUBTYPE 0x0B
 #define RELATIONSHIP_OFFSET_INFO 0x0C
 
 // Types:
 //  - 00 47: Training happiness
 //		- INFO byte 1 is value (0x00 to 0x64)
+//  - 01 03 / 01 04: Likes / dislikes a club
+//		- INFO byte 1 is how much (0x00 to 0x64)
 //  - 08 09: Other nationality
 //		- Target address is pointer to Nationality object
 //		- INFO is reason
@@ -396,13 +451,24 @@
 #define CLUB_OFFSET_SQUAD_LIST_START 0x18
 #define CLUB_OFFSET_SQUAD_LIST_END 0x20
 #define CLUB_OFFSET_TEAM 0x30
+// (0x00 from here is start, 0x08 from here is end), laid out like a person's
+#define CLUB_OFFSET_RELATIONSHIPS 0x48
+#define CLUB_RELATIONSHIP_LIKES_PERSON 1
+#define CLUB_RELATIONSHIP_DISLIKES_PERSON 2
+#define CLUB_RELATIONSHIP_RIVAL_1 5
+#define CLUB_RELATIONSHIP_RIVAL_2 6
 #define CLUB_OFFSET_NAME 0xC0
 #define CLUB_OFFSET_NAME_SHORT 0xC8
 #define CLUB_OFFSET_NATION 0xD8
 #define CLUB_OFFSET_FACILITIES 0x100
 #define CLUB_OFFSET_FINANCES 0x150
 
+/** Club finances */
+#define BENEFACTOR_OFFSET_TYPE 0x3C
+
 /** Club facilities */
+// How good the squad is, on the scale of 220 x CA; the game refreshes it every few days
+#define FACILITIES_OFFSET_SQUAD_STRENGTH 0xC4
 #define FACILITIES_OFFSET_TRAINING 0x120
 
 /** Team */
@@ -420,7 +486,20 @@
 #define TEAM_OFFSET_NEXT_LEAGUE 0x58
 #define TEAM_OFFSET_PREVIOUS_LEAGUE 0x60
 #define TEAM_OFFSET_STADIUM 0x78
+#define TEAM_OFFSET_MANAGER 0x80
+#define TEAM_OFFSET_DETAILS 0xA0
 #define TEAM_OFFSET_REPUTATION 0xA8
+
+/** Team details */
+// (0x00 from here is start, 0x08 from here is end), 0x18 per competition: its address, then its standings row's address
+#define TEAM_DETAILS_OFFSET_STANDINGS 0x50
+#define STANDINGS_STRIDE 0x18
+// Places in the table, from 0; 0xFF = unknown
+#define STANDINGS_ROW_OFFSET_PREDICTED_FINISH 0x31
+#define TEAM_DETAILS_OFFSET_TACTICS 0xA8
+#define TACTIC_OFFSET_STYLE 0xFF
+#define TACTIC_OFFSET_MATCH_TYPE 0x105
+#define MANAGER_OFFSET_STYLE 0xE0
 
 /** Competition */
 // 0x1B0 size
@@ -435,6 +514,11 @@
 #define COMPETITION_OFFSET_CONTINENT_ADDRESS 0x58
 #define COMPETITION_OFFSET_NATION_ADDRESS 0x60
 #define COMPETITION_OFFSET_REPUTATION 0x180
+#define COMPETITION_OFFSET_SEASON 0xB0
+#define SEASON_OFFSET_START_DATE 0x374
+#define SEASON_OFFSET_END_DATE 0x378
+// 0 = top division
+#define COMPETITION_OFFSET_LEVEL 0x1A2
 
 /** Continent */
 #define CONTINENT_OFFSET_ROW_ID 0x08

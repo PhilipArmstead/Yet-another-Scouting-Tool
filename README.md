@@ -24,6 +24,7 @@ the [Steam version of Football Manager 24](https://store.steampowered.com/app/22
 	- current/potential ability
 	- rating
 	- club
+	- interest in joining your club
 
 ![Screenshot of player search](docs/player-search.png?v=1)
 
@@ -42,6 +43,16 @@ the [Steam version of Football Manager 24](https://store.steampowered.com/app/22
 	- The formula was fitted to 416 careers simulated with FM24's own development code. When tested on players left out
 	  of the fit, those given under 20% made it 5% of the time, and those given over 80% made it 90% of the time. Treat
 	  anything in between as a rough guide
+
+- See how keen each player is to join the club you manage, on a transfer or on loan (the "Interest" column)
+	- Choose "Transfer" or "Loan" in the filters, and the least interest to show. The column follows the same choice
+	- **It's an estimate.** It follows FM24's own calculation, but covers only the main reasons a player would or wouldn't
+	  join. In one save it was compared with the game's own search, offering the playing time that search assumes: it gave
+	  the same level for about 94% of players
+	- It assumes you offer the playing time he has now, so the game's search, which often assumes more, can show him as
+	  keener. Offering him a bigger role helps, and a smaller one hurts
+	- "Won't talk" means he'd refuse to discuss it. Wages, his agent and your scouts' knowledge aren't counted
+	- It's blank for your own players, for loans of players without a club, and if you have no club
 
 ### Analyse players
 

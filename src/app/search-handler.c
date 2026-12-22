@@ -4,6 +4,7 @@
 #include "search-handler.h"
 #include "app/player-table.h"
 #include "app/search.h"
+#include "app/helpers/interest.h"
 
 #include <gtk/gtk.h>
 
@@ -64,6 +65,14 @@ void searchHandler_cacheFilters(void) {
 
 	if (gtk_check_button_get_active(checks->shortlisted)) {
 		options->filterMask |= FILTER_HAS_SHORTLIST;
+	}
+
+	options->isLoan = gtk_check_button_get_active(checks->loan);
+	const guint interest = gtk_drop_down_get_selected(gameContext.interestDropDown);
+	if (interest > 0 && interest != GTK_INVALID_LIST_POSITION) {
+		// The list runs from "Any", then "Will talk" upwards
+		options->minInterest = (uint8_t)(INTEREST_LEVEL_WILL_TALK + interest - 1);
+		options->filterMask |= FILTER_HAS_MIN_INTEREST;
 	}
 
 	int64_t value;
@@ -157,6 +166,7 @@ void searchHandler_clearFilters(void) {
 	gtk_check_button_set_active(checks->positionAMR, FALSE);
 	gtk_check_button_set_active(checks->positionST, FALSE);
 	gtk_check_button_set_active(checks->shortlisted, FALSE);
+	gtk_drop_down_set_selected(gameContext.interestDropDown, 0);
 
 	gameContext.filterOptions.positions = 0;
 	gameContext.filterOptions.filterMask = 0;
