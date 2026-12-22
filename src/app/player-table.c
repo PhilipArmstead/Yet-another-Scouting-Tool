@@ -7,7 +7,6 @@
 #include "app/ui.h"
 #include "app/helpers/development.h"
 #include "app/helpers/formatter.h"
-#include "app/helpers/ratings.h"
 #include "app/helpers/vector-shared-pointer.h"
 #include "app/helpers/vector.h"
 #include "core/logger.h"
@@ -43,11 +42,6 @@ enum {
 	PROP_DIFF,
 	PROP_POTENTIAL_CHANCE,
 	PROP_RATING,
-	PROP_ADVANCED_FORWARD,
-	PROP_DEFENSIVE_MIDFIELDER,
-	PROP_SWEEPER_KEEPER,
-	PROP_BALL_PLAYING_DEFENDER,
-	PROP_FULL_BACK,
 	N_PROPS
 };
 
@@ -62,11 +56,6 @@ typedef enum {
 	COLUMN_POTENTIAL_CHANCE,
 	COLUMN_STATUS,
 	COLUMN_RATING,
-	COLUMN_ADVANCED_FORWARD,
-	COLUMN_DEFENSIVE_MIDFIELDER,
-	COLUMN_SWEEPER_KEEPER,
-	COLUMN_BALL_PLAYING_DEFENDER,
-	COLUMN_FULL_BACK,
 	COLUMN_VALUE,
 	COLUMN_CLUB,
 	COLUMN_REPUTATION_HOME,
@@ -108,16 +97,6 @@ static void search_player_row_get_property(GObject *object, const guint property
 		g_value_set_float(value, getPotentialChance(self->player));
 	} else if (propertyId == PROP_RATING) {
 		g_value_set_float(value, self->player->ratings[0].value);
-	} else if (propertyId == PROP_ADVANCED_FORWARD) {
-		g_value_set_float(value, getRatingForRole(self->player, ROLE_ADVANCED_FORWARD));
-	} else if (propertyId == PROP_DEFENSIVE_MIDFIELDER) {
-		g_value_set_float(value, getRatingForRole(self->player, ROLE_DEFENSIVE_MIDFIELDER));
-	} else if (propertyId == PROP_SWEEPER_KEEPER) {
-		g_value_set_float(value, getRatingForRole(self->player, ROLE_SWEEPER_KEEPER));
-	} else if (propertyId == PROP_BALL_PLAYING_DEFENDER) {
-		g_value_set_float(value, getRatingForRole(self->player, ROLE_BALL_PLAYING_DEFENDER));
-	} else if (propertyId == PROP_FULL_BACK) {
-		g_value_set_float(value, getRatingForRole(self->player, ROLE_FULL_BACK));
 	} else {
 		G_OBJECT_WARN_INVALID_PROPERTY_ID(object, propertyId, pspec);
 	}
@@ -197,51 +176,6 @@ static void search_player_row_class_init(SearchPlayerRowClass *klass) {
 		"rating",
 		"Rating",
 		"Player's best rating",
-		-INFINITY,
-		INFINITY,
-		0,
-		G_PARAM_READABLE
-	);
-	properties[PROP_ADVANCED_FORWARD] = g_param_spec_float(
-		"advanced-forward",
-		"Advanced Forward",
-		"Player's Advanced Forward score",
-		-INFINITY,
-		INFINITY,
-		0,
-		G_PARAM_READABLE
-	);
-	properties[PROP_DEFENSIVE_MIDFIELDER] = g_param_spec_float(
-		"defensive-midfielder",
-		"Defensive Midfielder",
-		"Player's Defensive Midfielder (support) score",
-		-INFINITY,
-		INFINITY,
-		0,
-		G_PARAM_READABLE
-	);
-	properties[PROP_SWEEPER_KEEPER] = g_param_spec_float(
-		"sweeper-keeper",
-		"Sweeper Keeper",
-		"Player's Sweeper Keeper (defend) score",
-		-INFINITY,
-		INFINITY,
-		0,
-		G_PARAM_READABLE
-	);
-	properties[PROP_BALL_PLAYING_DEFENDER] = g_param_spec_float(
-		"ball-playing-defender",
-		"Ball Playing Defender",
-		"Player's Ball Playing Defender (defend) score",
-		-INFINITY,
-		INFINITY,
-		0,
-		G_PARAM_READABLE
-	);
-	properties[PROP_FULL_BACK] = g_param_spec_float(
-		"full-back",
-		"Full-Back",
-		"Player's Full-Back (attack) score",
 		-INFINITY,
 		INFINITY,
 		0,
@@ -332,12 +266,6 @@ static void onRatingSelectionChanged(GtkListItem *item, GParamSpec *pspec, gpoin
 static void setupRatingLabel(const GtkSignalListItemFactory *factory, GtkListItem *item, gpointer data) {
 	setupTextLabel(factory, item, data);
 	g_signal_connect(item, "notify::selected", G_CALLBACK(onRatingSelectionChanged), NULL);
-}
-
-static void printRoleRating(GtkWidget *label, const Player *player, const Role role) {
-	char buffer[FORMATTER_RATING_PLAIN_SIZE];
-	formatter_formatRatingPlain(getRatingForRole(player, role), buffer);
-	gtk_label_set_text(GTK_LABEL(label), buffer);
 }
 
 static void printNumeric(GtkWidget *label, const int64_t value) {
@@ -564,21 +492,6 @@ static void bindCellValue(const GtkSignalListItemFactory *factory, GtkListItem *
 		case COLUMN_RATING:
 			applyRating(GTK_LABEL(label), player->ratings[0].value, gtk_list_item_get_selected(item));
 			break;
-		case COLUMN_ADVANCED_FORWARD:
-			printRoleRating(label, player, ROLE_ADVANCED_FORWARD);
-			break;
-		case COLUMN_DEFENSIVE_MIDFIELDER:
-			printRoleRating(label, player, ROLE_DEFENSIVE_MIDFIELDER);
-			break;
-		case COLUMN_SWEEPER_KEEPER:
-			printRoleRating(label, player, ROLE_SWEEPER_KEEPER);
-			break;
-		case COLUMN_BALL_PLAYING_DEFENDER:
-			printRoleRating(label, player, ROLE_BALL_PLAYING_DEFENDER);
-			break;
-		case COLUMN_FULL_BACK:
-			printRoleRating(label, player, ROLE_FULL_BACK);
-			break;
 		case COLUMN_VALUE:
 			printCurrency(label, player->guideValue);
 			break;
@@ -793,31 +706,6 @@ void playerTable_init(void) {
 			gtk_property_expression_new(SEARCH_TYPE_PLAYER_ROW, NULL, "rating")
 		)
 	);
-	GtkSorter *advancedForwardSorter = GTK_SORTER(
-		gtk_numeric_sorter_new(
-			gtk_property_expression_new(SEARCH_TYPE_PLAYER_ROW, NULL, "advanced-forward")
-		)
-	);
-	GtkSorter *defensiveMidfielderSorter = GTK_SORTER(
-		gtk_numeric_sorter_new(
-			gtk_property_expression_new(SEARCH_TYPE_PLAYER_ROW, NULL, "defensive-midfielder")
-		)
-	);
-	GtkSorter *sweeperKeeperSorter = GTK_SORTER(
-		gtk_numeric_sorter_new(
-			gtk_property_expression_new(SEARCH_TYPE_PLAYER_ROW, NULL, "sweeper-keeper")
-		)
-	);
-	GtkSorter *ballPlayingDefenderSorter = GTK_SORTER(
-		gtk_numeric_sorter_new(
-			gtk_property_expression_new(SEARCH_TYPE_PLAYER_ROW, NULL, "ball-playing-defender")
-		)
-	);
-	GtkSorter *fullBackSorter = GTK_SORTER(
-		gtk_numeric_sorter_new(
-			gtk_property_expression_new(SEARCH_TYPE_PLAYER_ROW, NULL, "full-back")
-		)
-	);
 
 	GtkColumnView *table = GTK_COLUMN_VIEW(GTK_WIDGET(gtk_builder_get_object(gameContext.builder, "table:player-list")));
 	context.table = table;
@@ -834,11 +722,6 @@ void playerTable_init(void) {
 	gtk_column_view_append_column(table, createColumn("PA chance", COLUMN_POTENTIAL_CHANCE, potentialChanceSorter));
 	gtk_column_view_append_column(table, createColumn("Status", COLUMN_STATUS, NULL));
 	gtk_column_view_append_column(table, ratingColumn);
-	gtk_column_view_append_column(table, createColumn("AF", COLUMN_ADVANCED_FORWARD, advancedForwardSorter));
-	gtk_column_view_append_column(table, createColumn("DM", COLUMN_DEFENSIVE_MIDFIELDER, defensiveMidfielderSorter));
-	gtk_column_view_append_column(table, createColumn("SK", COLUMN_SWEEPER_KEEPER, sweeperKeeperSorter));
-	gtk_column_view_append_column(table, createColumn("BPD", COLUMN_BALL_PLAYING_DEFENDER, ballPlayingDefenderSorter));
-	gtk_column_view_append_column(table, createColumn("FB", COLUMN_FULL_BACK, fullBackSorter));
 	gtk_column_view_append_column(table, createColumn("Value", COLUMN_VALUE, NULL));
 	gtk_column_view_append_column(table, createColumn("Club", COLUMN_CLUB, NULL));
 	gtk_column_view_append_column(table, createColumn("Home rep", COLUMN_REPUTATION_HOME, NULL));

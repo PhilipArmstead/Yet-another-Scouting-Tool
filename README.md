@@ -47,14 +47,13 @@ the [Steam version of Football Manager 24](https://store.steampowered.com/app/22
 
 - See all the attributes for any player (including hidden and personality) as well as a rating for each role they can
   play. The attributes that matter most in their best role are highlighted
-- See how effective each striker is as an Advanced Forward (the "AF" column in search results), each defensive
-  midfielder as a Defensive Midfielder on a support duty (the "DM" column), each goalkeeper as a Sweeper Keeper on a
-  defend duty (the "SK" column), each centre-back as a Ball Playing Defender on a defend duty (the "BPD" column), and
-  each full-back as a Full-Back on an attack duty (the "FB" column)
+- See how effective each striker is as an Advanced Forward, each defensive midfielder as a Defensive Midfielder on a
+  support duty, each goalkeeper as a Sweeper Keeper on a defend duty, each centre-back as a Ball Playing Defender on a
+  defend duty, and each full-back as a Full-Back on an attack duty
 	- The centre-back score is for the one you send up for corners, so it favours Jumping Reach and Heading
 	- Each score is the expected change in the team's goal difference per match, against a player with 10 in every
 	  attribute. Its weights were measured in FM24's match engine
-	- The "Rating" column is the player's best score. It is blank for players who can't play any of these roles
+	- The "Rating" column in search results is the player's best score. It is blank for players who can't play any of these roles
 	- Wingers (AML/AMR) are rated as an Inside Forward, which is still in development, so they all score 0 for now
 
 ![Screenshot of player info](docs/player-info.png?v=1)

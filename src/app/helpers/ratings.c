@@ -337,7 +337,7 @@ void getSortedRoleRatings(Player *player) {
 }
 
 /** Returns CANNOT_PLAY_ROLE when the player can't play `role`. */
-float getRatingForRole(const Player *player, const Role role) {
+static float getRatingForRole(const Player *player, const Role role) {
 	for (uint32_t i = 0; i < ROLE_COUNT; ++i) {
 		if (player->ratings[i].role == role) {
 			return player->ratings[i].value;

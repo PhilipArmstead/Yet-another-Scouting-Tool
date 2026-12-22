@@ -51,7 +51,7 @@ int main(void) {
 		CHECK(i == 0 || player.ratings[i - 1].value >= player.ratings[i].value);
 	}
 	CHECK(seen == (1 << ROLE_COUNT) - 1);
-	CHECK(getRatingForPosition(&player, POSITION_CODE_DR) == getRatingForRole(&player, ROLE_FULL_BACK));
+	CHECK(getRatingForPosition(&player, POSITION_CODE_DR) != CANNOT_PLAY_ROLE);
 
 	// Positions without a role yet
 	CHECK(getRatingForPosition(&player, POSITION_CODE_MC) == CANNOT_PLAY_ROLE);

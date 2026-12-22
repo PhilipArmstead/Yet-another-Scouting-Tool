@@ -8,6 +8,5 @@
 
 
 void getSortedRoleRatings(Player *player);
-float getRatingForRole(const Player *player, Role role);
 float getRatingForPosition(const Player *player, PositionCode position);
 float getRoleWeight(Role role, uint8_t attribute);
