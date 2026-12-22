@@ -7,8 +7,8 @@ the [README](../README.md).
 
 ### Common build requirements
 
-- **C compiler**: A C99-capable GCC or Clang compiler. MinGW-w64 GCC is used on Windows.
-- **Build system**: CMake 3.20 or newer
+- **C compiler**: A C17-capable GCC or Clang compiler. MinGW-w64 GCC is used on Windows.
+- **Build system**: CMake 3.21 or newer
 - **Package metadata**: `pkg-config` (provided by `pkgconf` on macOS and Arch Linux) so CMake can find `gtk4` and
   `gio-2.0`
 - **GUI framework**: GTK4 development libraries
@@ -337,6 +337,6 @@ download builds reputation. Code signing is the only real fix.
 
 **Build fails with compiler errors**
 
-- Confirm that the selected compiler supports C99 and that CMake is using the intended compiler/toolchain.
+- Confirm that the selected compiler supports C17 and that CMake is using the intended compiler/toolchain.
 - After changing compilers or package environments, configure a fresh build directory rather than reusing the previous
   cache.

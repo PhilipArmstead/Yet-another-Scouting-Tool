@@ -1,8 +1,12 @@
 # SPDX-FileCopyrightText: © 2026 Phil Armstead <philarmstead@mailbox.org>
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.21)
 project(YaST VERSION 24.0.148 LANGUAGES C)
+
+# Pinned, because target_compile_features() only sets a minimum and newer compilers default to C23
+set(CMAKE_C_STANDARD 17)
+set(CMAKE_C_STANDARD_REQUIRED ON)
 
 # Default build type for single-config generators only.
 if (NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
@@ -173,8 +177,6 @@ set_target_properties(yast PROPERTIES
 	OUTPUT_NAME "${PROJECT_NAME}"
 )
 
-target_compile_features(yast PRIVATE c_std_99)
-
 target_compile_options(yast PRIVATE
 	$<$<C_COMPILER_ID:GNU,Clang,AppleClang>:
 	-Wall
@@ -257,12 +259,10 @@ endif ()
 enable_testing()
 add_executable(development-test EXCLUDE_FROM_ALL tests/development.c src/app/helpers/development.c)
 target_include_directories(development-test PRIVATE ${PROJECT_SOURCE_DIR}/src)
-target_compile_features(development-test PRIVATE c_std_99)
 target_link_libraries(development-test PRIVATE PkgConfig::GTK4)
 add_test(NAME development COMMAND development-test)
 add_executable(ratings-test EXCLUDE_FROM_ALL tests/ratings.c src/app/helpers/ratings.c)
 target_include_directories(ratings-test PRIVATE ${PROJECT_SOURCE_DIR}/src)
-target_compile_features(ratings-test PRIVATE c_std_99)
 target_link_libraries(ratings-test PRIVATE PkgConfig::GTK4)
 add_test(NAME ratings COMMAND ratings-test)
 
