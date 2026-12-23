@@ -78,5 +78,14 @@ int main(void) {
 	const float insideForward = getRatingForPosition(&player, POSITION_CODE_AMR);
 	CHECK(insideForward > 0.265f && insideForward < 0.26501f);
 
+	// Penalty taker against tools/player_score.py PEN: Penalty Taking 13 and Pressure 16 beat 16 and 7
+	player.attributes[ATTR_PEN] = 65;
+	player.attributes[ATTR_PRE] = 80;
+	const float nervesOfSteel = getPenaltyTakerScore(&player);
+	CHECK(nervesOfSteel > 14.089f && nervesOfSteel < 14.09f);
+	player.attributes[ATTR_PEN] = 80;
+	player.attributes[ATTR_PRE] = 35;
+	CHECK(getPenaltyTakerScore(&player) > 12.732f && getPenaltyTakerScore(&player) < 12.733f);
+
 	return failures != 0;
 }

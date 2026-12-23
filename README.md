@@ -44,6 +44,11 @@ the [Steam version of Football Manager 24](https://store.steampowered.com/app/22
 	  of the fit, those given under 20% made it 5% of the time, and those given over 80% made it 90% of the time. Treat
 	  anything in between as a rough guide
 
+- Sort players by how good they are at taking penalties (the "Penalties" column)
+	- It's a weighted average of two attributes, out of 20: (Penalty Taking x 100 + Pressure x 57) / 157. No other
+	  attribute clearly mattered in tests in FM24's match engine
+	- It works for penalties during a match and for shootouts
+
 - See how keen each player is to join the club you manage, on a transfer or on loan (the "Interest" column)
 	- Choose "Transfer" or "Loan" in the filters, and the least interest to show. The column follows the same choice
 	- **It's an estimate.** It follows FM24's own calculation, but covers only the main reasons a player would or wouldn't

@@ -354,6 +354,14 @@ static float getInsideForwardScore(const Player *player) {
 		* ((float)attributes[ATTR_ACC] / 5.f - 10.f);
 }
 
+/**
+ * How good a penalty taker the player is, 1-20, for match penalties and shootouts alike: a weighted average of the only
+ * two attributes that clearly mattered in FM24's match engine. On 14 real takers it put every clear pair in order.
+ */
+float getPenaltyTakerScore(const Player *player) {
+	return (100.f * (float)player->attributes[ATTR_PEN] + 57.f * (float)player->attributes[ATTR_PRE]) / (157.f * 5.f);
+}
+
 /** Fills `player->ratings` best first. Roles the player can't play hold CANNOT_PLAY_ROLE, so they come last. */
 void getSortedRoleRatings(Player *player) {
 	static float (*const getScore[ROLE_COUNT])(const Player *) = {
