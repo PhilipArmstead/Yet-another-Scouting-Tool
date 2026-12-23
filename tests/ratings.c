@@ -58,7 +58,25 @@ int main(void) {
 	CHECK(getRatingForPosition(&player, POSITION_CODE_WBL) == CANNOT_PLAY_ROLE);
 
 	CHECK(getRoleWeight(ROLE_BALL_PLAYING_DEFENDER, ATTR_JUM) > getRoleWeight(ROLE_BALL_PLAYING_DEFENDER, ATTR_PAC));
-	CHECK(getRoleWeight(ROLE_INSIDE_FORWARD, ATTR_PAC) == 0.f);
+	CHECK(getRoleWeight(ROLE_INSIDE_FORWARD, ATTR_PAC) > getRoleWeight(ROLE_INSIDE_FORWARD, ATTR_JUM));
+
+	// Inside Forward against fm-24-match-harness tools/player_score.py ROLES["IF"] on the same attributes: 0.26500377
+	memset(player.attributes, 50, sizeof(player.attributes));
+	memset(player.positions, 1, sizeof(player.positions));
+	player.positions[POSITION_CODE_AML] = 15;
+	player.attributes[ATTR_PAC] = 83;
+	player.attributes[ATTR_ACC] = 77;
+	player.attributes[ATTR_STA] = 68;
+	player.attributes[ATTR_JUM] = 31;
+	player.attributes[ATTR_LEF] = 90;
+	player.attributes[ATTR_RIG] = 42;
+	player.attributes[ATTR_DRI] = 72;
+	player.attributes[ATTR_FIN] = 58;
+	player.attributes[ATTR_PRE] = 64;
+	player.attributes[ATTR_SPO] = 21;
+	getSortedRoleRatings(&player);
+	const float insideForward = getRatingForPosition(&player, POSITION_CODE_AMR);
+	CHECK(insideForward > 0.265f && insideForward < 0.26501f);
 
 	return failures != 0;
 }

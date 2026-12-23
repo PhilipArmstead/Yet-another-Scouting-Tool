@@ -16,6 +16,9 @@ typedef struct {
 #define DEFENSIVE_MIDFIELDER_JUMPING_REACH 0.00787f
 #define BALL_PLAYING_DEFENDER_JUMPING_REACH 0.02688f
 #define FULL_BACK_JUMPING_REACH 0.01185f
+#define INSIDE_FORWARD_JUMPING_REACH 0.0086110f
+#define INSIDE_FORWARD_WEAK_FOOT 0.0014587f
+#define INSIDE_FORWARD_PACE_ACCELERATION 0.000123828f
 
 static const RoleWeight advancedForwardWeights[] = {
 	{ 0.02325f, ATTR_ACC },
@@ -176,6 +179,27 @@ static const RoleWeight fullBackWeights[] = {
 	{ 0.00009f, ATTR_TEA },
 };
 
+// FM27's Inside Forward weights on straight lines, per point from 10 (see getInsideForwardScore)
+static const RoleWeight insideForwardWeights[] = {
+	{ 0.0199364f, ATTR_PAC },
+	{ 0.0163132f, ATTR_ACC },
+	{ 0.0092227f, ATTR_STA },
+	{ 0.0068700f, ATTR_DRI },
+	{ 0.0066818f, ATTR_ANT },
+	{ 0.0055525f, ATTR_STR },
+	{ 0.0052231f, ATTR_CNT },
+	{ 0.0048937f, ATTR_FIN },
+	{ 0.0035762f, ATTR_BAL },
+	{ 0.0035762f, ATTR_LON },
+	{ 0.0033409f, ATTR_PRE },
+	{ 0.0025410f, ATTR_CON },
+	{ 0.0022586f, ATTR_AGI },
+	{ 0.0019292f, ATTR_WOR },
+	{ 0.0015058f, ATTR_PRO },
+	{ 0.0009882f, ATTR_VIS },
+	{ 0.0007999f, ATTR_SPO },
+};
+
 /**
  * Expected change in the team's goal difference per match with this player as an Advanced Forward
  * (attack), against a player with 10 in every attribute. The weights were measured in FM24's match
@@ -304,14 +328,30 @@ static float getFullBackScore(const Player *player) {
 	return score + FULL_BACK_JUMPING_REACH * ((float)(attributes[ATTR_JUM] > 50 ? attributes[ATTR_JUM] : 50) / 5.f - 10.f);
 }
 
-/** TODO: the Inside Forward's weights haven't been measured yet, so everyone who can play there gets 0. */
+/**
+ * Expected change in the team's goal difference per match with this player as an Inside Forward (attack), on either
+ * wing, against a player with 10 in every attribute. These are FM27's weights on straight lines, (shown - 1) / 19,
+ * with its 12.5 x pace x acceleration synergy, in goals per match by the scale of FM24 match-engine profiles: on 12
+ * real inside forwards they beat a fit of our own. Written per point from 10, the synergy is a pace x acceleration
+ * term plus a share in each table weight. Returns CANNOT_PLAY_ROLE for players who can't play at AML or AMR.
+ */
 static float getInsideForwardScore(const Player *player) {
 	if (player->positions[POSITION_CODE_AML] < MINIMUM_POSITIONAL_PROFICIENCY
 		&& player->positions[POSITION_CODE_AMR] < MINIMUM_POSITIONAL_PROFICIENCY) {
 		return CANNOT_PLAY_ROLE;
 	}
 
-	return 0.f;
+	const uint8_t *attributes = player->attributes;
+	const uint8_t left = attributes[ATTR_LEF];
+	const uint8_t right = attributes[ATTR_RIG];
+	float score = INSIDE_FORWARD_WEAK_FOOT * ((float)(left < right ? left : right) / 5.f - 10.f)
+		+ INSIDE_FORWARD_JUMPING_REACH * ((float)attributes[ATTR_JUM] / 5.f - 10.f);
+	for (size_t i = 0; i < sizeof(insideForwardWeights) / sizeof(*insideForwardWeights); ++i) {
+		score += insideForwardWeights[i].weight * ((float)attributes[insideForwardWeights[i].attribute] / 5.f - 10.f);
+	}
+
+	return score + INSIDE_FORWARD_PACE_ACCELERATION * ((float)attributes[ATTR_PAC] / 5.f - 10.f)
+		* ((float)attributes[ATTR_ACC] / 5.f - 10.f);
 }
 
 /** Fills `player->ratings` best first. Roles the player can't play hold CANNOT_PLAY_ROLE, so they come last. */
@@ -391,6 +431,11 @@ float getRoleWeight(const Role role, const uint8_t attribute) {
 			ballPlayingDefenderWeights,
 			sizeof(ballPlayingDefenderWeights) / sizeof(*ballPlayingDefenderWeights),
 			BALL_PLAYING_DEFENDER_JUMPING_REACH,
+		},
+		[ROLE_INSIDE_FORWARD] = {
+			insideForwardWeights,
+			sizeof(insideForwardWeights) / sizeof(*insideForwardWeights),
+			INSIDE_FORWARD_JUMPING_REACH,
 		},
 		[ROLE_DEFENSIVE_MIDFIELDER] = {
 			defensiveMidfielderWeights,

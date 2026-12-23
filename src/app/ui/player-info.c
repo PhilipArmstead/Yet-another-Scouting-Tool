@@ -330,7 +330,7 @@ void ui_renderPlayerInfoWindow(WindowContext context) {
 			[ROLE_FULL_BACK] = "Full-Back (attack)",
 			[ROLE_BALL_PLAYING_DEFENDER] = "Ball Playing Defender (defend)",
 			[ROLE_DEFENSIVE_MIDFIELDER] = "Defensive Midfielder (support)",
-			[ROLE_INSIDE_FORWARD] = "Inside Forward",
+			[ROLE_INSIDE_FORWARD] = "Inside Forward (attack)",
 			[ROLE_ADVANCED_FORWARD] = "Advanced Forward",
 		};
 		for (uint32_t i = 0; i < ROLE_COUNT && player->ratings[i].value != CANNOT_PLAY_ROLE; ++i) {
