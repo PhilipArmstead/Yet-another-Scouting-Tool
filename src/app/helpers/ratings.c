@@ -179,7 +179,7 @@ static const RoleWeight fullBackWeights[] = {
 	{ 0.00009f, ATTR_TEA },
 };
 
-// FM27's Inside Forward weights on straight lines, per point from 10 (see getInsideForwardScore)
+// FM27's WM / W weights on straight lines, per point from 10 (see getInsideForwardScore)
 static const RoleWeight insideForwardWeights[] = {
 	{ 0.0199364f, ATTR_PAC },
 	{ 0.0163132f, ATTR_ACC },
