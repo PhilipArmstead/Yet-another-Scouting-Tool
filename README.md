@@ -65,14 +65,14 @@ the [Steam version of Football Manager 24](https://store.steampowered.com/app/22
   play. The attributes that matter most in their best role are highlighted
 - See how effective each striker is as an Advanced Forward, each defensive midfielder as a Defensive Midfielder on a
   support duty, each goalkeeper as a Sweeper Keeper on a defend duty, each centre-back as a Ball Playing Defender on a
-  defend duty, each full-back as a Full-Back on an attack duty, and each winger (AML/AMR) as an Inside Forward on an
-  attack duty
+  defend duty, each full-back as a Full-Back on an attack duty, each attacking midfielder (AMC) as an Attacking
+  Midfielder on an attack duty, and each winger (AML/AMR) as an Inside Forward on an attack duty
 	- The centre-back score is for the one you send up for corners, so it favours Jumping Reach and Heading
 	- Each score is the expected change in the team's goal difference per match, against a player with 10 in every
 	  attribute. Its weights were measured in FM24's match engine
 	- The "Rating" column in search results is the player's best score. It is blank for players who can't play any of these roles
-	- The Inside Forward score uses FM27's weights instead, because they predicted real players in FM24's match engine
-	  better than the measured ones did
+	- The Inside Forward and Attacking Midfielder scores use FM27's weights instead, because they predicted real players
+	  in FM24's match engine better than the measured ones did
 
 ![Screenshot of player info](docs/player-info.png?v=1)
 
