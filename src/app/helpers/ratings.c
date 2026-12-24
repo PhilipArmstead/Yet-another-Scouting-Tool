@@ -19,6 +19,9 @@ typedef struct {
 #define INSIDE_FORWARD_JUMPING_REACH 0.0086110f
 #define INSIDE_FORWARD_WEAK_FOOT 0.0014587f
 #define INSIDE_FORWARD_PACE_ACCELERATION 0.000123828f
+#define ATTACKING_MIDFIELDER_JUMPING_REACH 0.0066372f
+#define ATTACKING_MIDFIELDER_WEAK_FOOT 0.0010591f
+#define ATTACKING_MIDFIELDER_PACE_ACCELERATION 0.000091048f
 
 static const RoleWeight advancedForwardWeights[] = {
 	{ 0.02325f, ATTR_ACC },
@@ -200,6 +203,27 @@ static const RoleWeight insideForwardWeights[] = {
 	{ 0.0007999f, ATTR_SPO },
 };
 
+// FM27's AM weights on straight lines, per point from 10 (see getAttackingMidfielderScore)
+static const RoleWeight attackingMidfielderWeights[] = {
+	{ 0.0136702f, ATTR_PAC },
+	{ 0.0128229f, ATTR_ACC },
+	{ 0.0064960f, ATTR_STA },
+	{ 0.0046602f, ATTR_ANT },
+	{ 0.0044130f, ATTR_DRI },
+	{ 0.0043424f, ATTR_STR },
+	{ 0.0035657f, ATTR_CNT },
+	{ 0.0034951f, ATTR_FIN },
+	{ 0.0026478f, ATTR_BAL },
+	{ 0.0025419f, ATTR_LON },
+	{ 0.0025066f, ATTR_PRE },
+	{ 0.0021183f, ATTR_AGI },
+	{ 0.0019064f, ATTR_CON },
+	{ 0.0014828f, ATTR_WOR },
+	{ 0.0011297f, ATTR_PRO },
+	{ 0.0009885f, ATTR_VIS },
+	{ 0.0006002f, ATTR_SPO },
+};
+
 /**
  * Expected change in the team's goal difference per match with this player as an Advanced Forward
  * (attack), against a player with 10 in every attribute. The weights were measured in FM24's match
@@ -355,6 +379,32 @@ static float getInsideForwardScore(const Player *player) {
 }
 
 /**
+ * Expected change in the team's goal difference per match with this player as an Attacking Midfielder (attack),
+ * against a player with 10 in every attribute. Like the Inside Forward, these are FM27's weights on straight lines,
+ * (shown - 1) / 19, with its 12.25 x pace x acceleration synergy, in goals per match by the scale of FM24 match-engine
+ * profiles: on 24 real attacking midfielders they put every clear pair in order, better than a fit of our own.
+ * Returns CANNOT_PLAY_ROLE for players who can't play at AMC.
+ */
+static float getAttackingMidfielderScore(const Player *player) {
+	if (player->positions[POSITION_CODE_AMC] < MINIMUM_POSITIONAL_PROFICIENCY) {
+		return CANNOT_PLAY_ROLE;
+	}
+
+	const uint8_t *attributes = player->attributes;
+	const uint8_t left = attributes[ATTR_LEF];
+	const uint8_t right = attributes[ATTR_RIG];
+	float score = ATTACKING_MIDFIELDER_WEAK_FOOT * ((float)(left < right ? left : right) / 5.f - 10.f)
+		+ ATTACKING_MIDFIELDER_JUMPING_REACH * ((float)attributes[ATTR_JUM] / 5.f - 10.f);
+	for (size_t i = 0; i < sizeof(attackingMidfielderWeights) / sizeof(*attackingMidfielderWeights); ++i) {
+		score += attackingMidfielderWeights[i].weight
+			* ((float)attributes[attackingMidfielderWeights[i].attribute] / 5.f - 10.f);
+	}
+
+	return score + ATTACKING_MIDFIELDER_PACE_ACCELERATION * ((float)attributes[ATTR_PAC] / 5.f - 10.f)
+		* ((float)attributes[ATTR_ACC] / 5.f - 10.f);
+}
+
+/**
  * How good a penalty taker the player is, 1-20, for match penalties and shootouts alike: a weighted average of the only
  * two attributes that clearly mattered in FM24's match engine. On 14 real takers it put every clear pair in order.
  */
@@ -369,6 +419,7 @@ void getSortedRoleRatings(Player *player) {
 		[ROLE_FULL_BACK] = getFullBackScore,
 		[ROLE_BALL_PLAYING_DEFENDER] = getBallPlayingDefenderScore,
 		[ROLE_DEFENSIVE_MIDFIELDER] = getDefensiveMidfielderScore,
+		[ROLE_ATTACKING_MIDFIELDER] = getAttackingMidfielderScore,
 		[ROLE_INSIDE_FORWARD] = getInsideForwardScore,
 		[ROLE_ADVANCED_FORWARD] = getAdvancedForwardScore,
 	};
@@ -408,7 +459,7 @@ float getRatingForPosition(const Player *player, const PositionCode position) {
 		[POSITION_CODE_MC] = ROLE_COUNT,
 		[POSITION_CODE_MR] = ROLE_COUNT,
 		[POSITION_CODE_AML] = ROLE_INSIDE_FORWARD,
-		[POSITION_CODE_AMC] = ROLE_COUNT,
+		[POSITION_CODE_AMC] = ROLE_ATTACKING_MIDFIELDER,
 		[POSITION_CODE_AMR] = ROLE_INSIDE_FORWARD,
 		[POSITION_CODE_ST] = ROLE_ADVANCED_FORWARD,
 		[POSITION_CODE_WBL] = ROLE_COUNT,
@@ -439,6 +490,11 @@ float getRoleWeight(const Role role, const uint8_t attribute) {
 			ballPlayingDefenderWeights,
 			sizeof(ballPlayingDefenderWeights) / sizeof(*ballPlayingDefenderWeights),
 			BALL_PLAYING_DEFENDER_JUMPING_REACH,
+		},
+		[ROLE_ATTACKING_MIDFIELDER] = {
+			attackingMidfielderWeights,
+			sizeof(attackingMidfielderWeights) / sizeof(*attackingMidfielderWeights),
+			ATTACKING_MIDFIELDER_JUMPING_REACH,
 		},
 		[ROLE_INSIDE_FORWARD] = {
 			insideForwardWeights,

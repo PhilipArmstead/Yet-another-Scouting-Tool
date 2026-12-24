@@ -78,6 +78,14 @@ int main(void) {
 	const float insideForward = getRatingForPosition(&player, POSITION_CODE_AMR);
 	CHECK(insideForward > 0.265f && insideForward < 0.26501f);
 
+	// Attacking Midfielder against tools/player_score.py ROLES["AM"] on the same attributes: 0.18772829
+	CHECK(getRatingForPosition(&player, POSITION_CODE_AMC) == CANNOT_PLAY_ROLE);
+	player.positions[POSITION_CODE_AMC] = 15;
+	getSortedRoleRatings(&player);
+	const float attackingMidfielder = getRatingForPosition(&player, POSITION_CODE_AMC);
+	CHECK(attackingMidfielder > 0.18772f && attackingMidfielder < 0.18774f);
+	CHECK(getRoleWeight(ROLE_ATTACKING_MIDFIELDER, ATTR_PAC) > getRoleWeight(ROLE_ATTACKING_MIDFIELDER, ATTR_JUM));
+
 	// Penalty taker against tools/player_score.py PEN: Penalty Taking 13 and Pressure 16 beat 16 and 7
 	player.attributes[ATTR_PEN] = 65;
 	player.attributes[ATTR_PRE] = 80;

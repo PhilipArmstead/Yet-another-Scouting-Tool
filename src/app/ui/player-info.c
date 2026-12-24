@@ -330,6 +330,7 @@ void ui_renderPlayerInfoWindow(WindowContext context) {
 			[ROLE_FULL_BACK] = "Full-Back (attack)",
 			[ROLE_BALL_PLAYING_DEFENDER] = "Ball Playing Defender (defend)",
 			[ROLE_DEFENSIVE_MIDFIELDER] = "Defensive Midfielder (support)",
+			[ROLE_ATTACKING_MIDFIELDER] = "Attacking Midfielder (attack)",
 			[ROLE_INSIDE_FORWARD] = "Inside Forward (attack)",
 			[ROLE_ADVANCED_FORWARD] = "Advanced Forward",
 		};
