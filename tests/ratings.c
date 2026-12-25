@@ -78,6 +78,13 @@ int main(void) {
 	const float insideForward = getRatingForPosition(&player, POSITION_CODE_AMR);
 	CHECK(insideForward > 0.265f && insideForward < 0.26501f);
 
+	// Jumping Reach pays more above 10: 18 instead of 6.2 on the same attributes is 0.44492557
+	player.attributes[ATTR_JUM] = 90;
+	getSortedRoleRatings(&player);
+	const float tallInsideForward = getRatingForPosition(&player, POSITION_CODE_AML);
+	CHECK(tallInsideForward > 0.44492f && tallInsideForward < 0.44493f);
+	player.attributes[ATTR_JUM] = 31;
+
 	// Attacking Midfielder against tools/player_score.py ROLES["AM"] on the same attributes: 0.18772829
 	CHECK(getRatingForPosition(&player, POSITION_CODE_AMC) == CANNOT_PLAY_ROLE);
 	player.positions[POSITION_CODE_AMC] = 15;

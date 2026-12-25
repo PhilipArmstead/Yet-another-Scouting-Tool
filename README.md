@@ -72,7 +72,8 @@ the [Steam version of Football Manager 24](https://store.steampowered.com/app/22
 	  attribute. Its weights were measured in FM24's match engine
 	- The "Rating" column in search results is the player's best score. It is blank for players who can't play any of these roles
 	- The Inside Forward and Attacking Midfielder scores use FM27's weights instead, because they predicted real players
-	  in FM24's match engine better than the measured ones did
+	  in FM24's match engine better than the measured ones did. Only the Inside Forward's Jumping Reach above 10 is
+	  measured: it is worth about twice FM27's weight
 
 ![Screenshot of player info](docs/player-info.png?v=1)
 

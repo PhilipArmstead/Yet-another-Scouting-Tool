@@ -16,7 +16,8 @@ typedef struct {
 #define DEFENSIVE_MIDFIELDER_JUMPING_REACH 0.00787f
 #define BALL_PLAYING_DEFENDER_JUMPING_REACH 0.02688f
 #define FULL_BACK_JUMPING_REACH 0.01185f
-#define INSIDE_FORWARD_JUMPING_REACH 0.0086110f
+#define INSIDE_FORWARD_JUMPING_REACH 0.0184f
+#define INSIDE_FORWARD_LOW_JUMPING_REACH 0.0086110f // below 10
 #define INSIDE_FORWARD_WEAK_FOOT 0.0014587f
 #define INSIDE_FORWARD_PACE_ACCELERATION 0.000123828f
 #define ATTACKING_MIDFIELDER_JUMPING_REACH 0.0066372f
@@ -357,7 +358,8 @@ static float getFullBackScore(const Player *player) {
  * wing, against a player with 10 in every attribute. These are FM27's weights on straight lines, (shown - 1) / 19,
  * with its 12.5 x pace x acceleration synergy, in goals per match by the scale of FM24 match-engine profiles: on 12
  * real inside forwards they beat a fit of our own. Written per point from 10, the synergy is a pace x acceleration
- * term plus a share in each table weight. Returns CANNOT_PLAY_ROLE for players who can't play at AML or AMR.
+ * term plus a share in each table weight. Above 10, Jumping Reach is worth what we measured, about twice FM27's weight.
+ * Returns CANNOT_PLAY_ROLE for players who can't play at AML or AMR.
  */
 static float getInsideForwardScore(const Player *player) {
 	if (player->positions[POSITION_CODE_AML] < MINIMUM_POSITIONAL_PROFICIENCY
@@ -369,7 +371,8 @@ static float getInsideForwardScore(const Player *player) {
 	const uint8_t left = attributes[ATTR_LEF];
 	const uint8_t right = attributes[ATTR_RIG];
 	float score = INSIDE_FORWARD_WEAK_FOOT * ((float)(left < right ? left : right) / 5.f - 10.f)
-		+ INSIDE_FORWARD_JUMPING_REACH * ((float)attributes[ATTR_JUM] / 5.f - 10.f);
+		+ (attributes[ATTR_JUM] > 50 ? INSIDE_FORWARD_JUMPING_REACH : INSIDE_FORWARD_LOW_JUMPING_REACH)
+			* ((float)attributes[ATTR_JUM] / 5.f - 10.f);
 	for (size_t i = 0; i < sizeof(insideForwardWeights) / sizeof(*insideForwardWeights); ++i) {
 		score += insideForwardWeights[i].weight * ((float)attributes[insideForwardWeights[i].attribute] / 5.f - 10.f);
 	}
