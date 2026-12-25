@@ -44,6 +44,7 @@ enum {
 	PROP_DIFF,
 	PROP_POTENTIAL_CHANCE,
 	PROP_RATING,
+	PROP_CORNER_TARGET,
 	PROP_PENALTIES,
 	PROP_INTEREST,
 	N_PROPS
@@ -60,6 +61,7 @@ typedef enum {
 	COLUMN_POTENTIAL_CHANCE,
 	COLUMN_STATUS,
 	COLUMN_RATING,
+	COLUMN_CORNER_TARGET,
 	COLUMN_PENALTIES,
 	COLUMN_INTEREST,
 	COLUMN_VALUE,
@@ -103,6 +105,8 @@ static void search_player_row_get_property(GObject *object, const guint property
 		g_value_set_float(value, getPotentialChance(self->player));
 	} else if (propertyId == PROP_RATING) {
 		g_value_set_float(value, self->player->ratings[0].value);
+	} else if (propertyId == PROP_CORNER_TARGET) {
+		g_value_set_float(value, getCornerTargetBonus(self->player));
 	} else if (propertyId == PROP_PENALTIES) {
 		g_value_set_float(value, getPenaltyTakerScore(self->player));
 	} else if (propertyId == PROP_INTEREST) {
@@ -189,6 +193,15 @@ static void search_player_row_class_init(SearchPlayerRowClass *klass) {
 		"rating",
 		"Rating",
 		"Player's best rating",
+		-INFINITY,
+		INFINITY,
+		0,
+		G_PARAM_READABLE
+	);
+	properties[PROP_CORNER_TARGET] = g_param_spec_float(
+		"corner-target",
+		"Corner Target",
+		"What the player adds as the main target at corners",
 		-INFINITY,
 		INFINITY,
 		0,
@@ -524,6 +537,12 @@ static void bindCellValue(const GtkSignalListItemFactory *factory, GtkListItem *
 		case COLUMN_RATING:
 			applyRating(GTK_LABEL(label), player->ratings[0].value, gtk_list_item_get_selected(item));
 			break;
+		case COLUMN_CORNER_TARGET: {
+			char buffer[8];
+			snprintf(buffer, sizeof(buffer), "%+.2f", (double)getCornerTargetBonus(player));
+			gtk_label_set_text(GTK_LABEL(label), buffer);
+			break;
+		}
 		case COLUMN_PENALTIES: {
 			char buffer[8];
 			snprintf(buffer, sizeof(buffer), "%.1f", (double)getPenaltyTakerScore(player));
@@ -751,6 +770,11 @@ void playerTable_init(void) {
 			gtk_property_expression_new(SEARCH_TYPE_PLAYER_ROW, NULL, "rating")
 		)
 	);
+	GtkSorter *cornerTargetSorter = GTK_SORTER(
+		gtk_numeric_sorter_new(
+			gtk_property_expression_new(SEARCH_TYPE_PLAYER_ROW, NULL, "corner-target")
+		)
+	);
 	GtkSorter *penaltiesSorter = GTK_SORTER(
 		gtk_numeric_sorter_new(
 			gtk_property_expression_new(SEARCH_TYPE_PLAYER_ROW, NULL, "penalties")
@@ -778,6 +802,7 @@ void playerTable_init(void) {
 	gtk_column_view_append_column(table, createColumn("PA chance", COLUMN_POTENTIAL_CHANCE, potentialChanceSorter));
 	gtk_column_view_append_column(table, createColumn("Status", COLUMN_STATUS, NULL));
 	gtk_column_view_append_column(table, ratingColumn);
+	gtk_column_view_append_column(table, createColumn("Corner target", COLUMN_CORNER_TARGET, cornerTargetSorter));
 	gtk_column_view_append_column(table, createColumn("Penalties", COLUMN_PENALTIES, penaltiesSorter));
 	gtk_column_view_append_column(table, createColumn("Interest", COLUMN_INTEREST, interestSorter));
 	gtk_column_view_append_column(table, createColumn("Value", COLUMN_VALUE, NULL));

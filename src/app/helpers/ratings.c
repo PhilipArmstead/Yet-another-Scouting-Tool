@@ -14,7 +14,7 @@ typedef struct {
 // Jumping Reach is scored separately from the tables below, because it costs nothing more below 10
 #define ADVANCED_FORWARD_JUMPING_REACH 0.02132f
 #define DEFENSIVE_MIDFIELDER_JUMPING_REACH 0.00787f
-#define BALL_PLAYING_DEFENDER_JUMPING_REACH 0.02688f
+#define BALL_PLAYING_DEFENDER_JUMPING_REACH 0.01182f
 #define FULL_BACK_JUMPING_REACH 0.01185f
 #define INSIDE_FORWARD_JUMPING_REACH 0.0184f
 #define INSIDE_FORWARD_LOW_JUMPING_REACH 0.0086110f // below 10
@@ -134,7 +134,7 @@ static const RoleWeight ballPlayingDefenderWeights[] = {
 	{ 0.00205f, ATTR_CON },
 	{ 0.00180f, ATTR_TCK },
 	{ 0.00169f, ATTR_DET },
-	{ 0.00159f, ATTR_HEA },
+	{ 0.00149f, ATTR_HEA },
 	{ 0.00132f, ATTR_PAS },
 	{ 0.00131f, ATTR_POS },
 	{ 0.00129f, ATTR_CMP },
@@ -306,9 +306,9 @@ static float getSweeperKeeperScore(const Player *player) {
 
 /**
  * Expected change in the team's goal difference per match with this player as a Ball Playing Defender
- * (defend) who goes up for corners, against a player with 10 in every attribute. Measured in FM24's
- * match engine like the Advanced Forward, per point on the 1-20 scale. For a centre-back who stays
- * back, Jumping Reach and Heading are worth less than half of this; the order hardly changes.
+ * (defend) who stays back at corners, against a player with 10 in every attribute. Measured in FM24's
+ * match engine like the Advanced Forward, per point on the 1-20 scale. One who is the main target at
+ * corners is worth getCornerTargetBonus() more.
  * Returns CANNOT_PLAY_ROLE for players who can't play there.
  */
 static float getBallPlayingDefenderScore(const Player *player) {
@@ -325,10 +325,10 @@ static float getBallPlayingDefenderScore(const Player *player) {
 			* ((float)attributes[ballPlayingDefenderWeights[i].attribute] / 5.f - 10.f);
 	}
 
-	// Jumping Reach below 10 costs nothing more; above it, Heading pays more too
+	// Jumping Reach below 10 costs nothing more
 	const float leap = (float)(attributes[ATTR_JUM] > 50 ? attributes[ATTR_JUM] : 50) / 5.f - 10.f;
 	return score
-		+ leap * (BALL_PLAYING_DEFENDER_JUMPING_REACH + 0.00165f * ((float)attributes[ATTR_HEA] / 5.f - 10.f));
+		+ leap * (BALL_PLAYING_DEFENDER_JUMPING_REACH - 0.00045f * ((float)attributes[ATTR_HEA] / 5.f - 10.f));
 }
 
 /**
@@ -405,6 +405,19 @@ static float getAttackingMidfielderScore(const Player *player) {
 
 	return score + ATTACKING_MIDFIELDER_PACE_ACCELERATION * ((float)attributes[ATTR_PAC] / 5.f - 10.f)
 		* ((float)attributes[ATTR_ACC] / 5.f - 10.f);
+}
+
+/**
+ * What the player adds to the team's goal difference per match as the main target at its own corners: the difference
+ * between two centre-backs in the same role, measured in FM24's match engine, of whom one goes up. Jumping Reach counts
+ * from 10 and Heading mostly together with it. For a centre-back it comes on top of his Ball Playing Defender score. In
+ * other positions it's an estimate, and their scores may already count part of it.
+ */
+float getCornerTargetBonus(const Player *player) {
+	const uint8_t *attributes = player->attributes;
+	const float leap = (float)(attributes[ATTR_JUM] > 50 ? attributes[ATTR_JUM] : 50) / 5.f - 10.f;
+	const float heading = (float)attributes[ATTR_HEA] / 5.f - 10.f;
+	return 0.01506f * leap + 0.0001f * heading + 0.0021f * leap * heading;
 }
 
 /**

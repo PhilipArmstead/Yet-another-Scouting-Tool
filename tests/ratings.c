@@ -57,8 +57,29 @@ int main(void) {
 	CHECK(getRatingForPosition(&player, POSITION_CODE_MC) == CANNOT_PLAY_ROLE);
 	CHECK(getRatingForPosition(&player, POSITION_CODE_WBL) == CANNOT_PLAY_ROLE);
 
-	CHECK(getRoleWeight(ROLE_BALL_PLAYING_DEFENDER, ATTR_JUM) > getRoleWeight(ROLE_BALL_PLAYING_DEFENDER, ATTR_PAC));
+	CHECK(getRoleWeight(ROLE_BALL_PLAYING_DEFENDER, ATTR_PAC) > getRoleWeight(ROLE_BALL_PLAYING_DEFENDER, ATTR_JUM));
 	CHECK(getRoleWeight(ROLE_INSIDE_FORWARD, ATTR_PAC) > getRoleWeight(ROLE_INSIDE_FORWARD, ATTR_JUM));
+
+	// Ball Playing Defender who stays back, and the corner bonus: together 0.34782600, the score of
+	// fm-24-match-harness tools/player_score.py ROLES["DC"] on the same attributes
+	memset(player.attributes, 50, sizeof(player.attributes));
+	memset(player.positions, 1, sizeof(player.positions));
+	CHECK(getCornerTargetBonus(&player) == 0.f);
+	player.positions[POSITION_CODE_DC] = 15;
+	player.attributes[ATTR_LEF] = 42;
+	player.attributes[ATTR_RIG] = 90;
+	player.attributes[ATTR_JUM] = 88;
+	player.attributes[ATTR_HEA] = 77;
+	player.attributes[ATTR_PAC] = 61;
+	player.attributes[ATTR_ACC] = 58;
+	player.attributes[ATTR_STR] = 74;
+	getSortedRoleRatings(&player);
+	const float stayingBack = getRatingForPosition(&player, POSITION_CODE_DC);
+	CHECK(stayingBack > 0.14664f && stayingBack < 0.14666f);
+	const float cornerTarget = getCornerTargetBonus(&player);
+	CHECK(cornerTarget > 0.20117f && cornerTarget < 0.20119f);
+	player.attributes[ATTR_JUM] = 31; // below 10, only Heading's own small part is left
+	CHECK(getCornerTargetBonus(&player) > 0.00053f && getCornerTargetBonus(&player) < 0.00055f);
 
 	// Inside Forward against fm-24-match-harness tools/player_score.py ROLES["IF"] on the same attributes: 0.26500377
 	memset(player.attributes, 50, sizeof(player.attributes));

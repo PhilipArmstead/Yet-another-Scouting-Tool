@@ -44,6 +44,13 @@ the [Steam version of Football Manager 24](https://store.steampowered.com/app/22
 	  of the fit, those given under 20% made it 5% of the time, and those given over 80% made it 90% of the time. Treat
 	  anything in between as a rough guide
 
+- See who to send up for corners (the "Corner target" column)
+	- It's what a player adds to the team's goal difference per match as the main target at your corners. Jumping Reach
+	  above 10 matters most, and Heading mostly helps players who can also jump
+	- It was measured on centre-backs, so treat it as an estimate for everyone else. Only add it to a centre-back's
+	  rating: the other ratings may already count part of it
+	- It's for one main target: three of them won't add up to three times as much
+
 - Sort players by how good they are at taking penalties (the "Penalties" column)
 	- It's a weighted average of two attributes, out of 20: (Penalty Taking x 100 + Pressure x 57) / 157. No other
 	  attribute clearly mattered in tests in FM24's match engine
@@ -67,7 +74,7 @@ the [Steam version of Football Manager 24](https://store.steampowered.com/app/22
   support duty, each goalkeeper as a Sweeper Keeper on a defend duty, each centre-back as a Ball Playing Defender on a
   defend duty, each full-back as a Full-Back on an attack duty, each attacking midfielder (AMC) as an Attacking
   Midfielder on an attack duty, and each winger (AML/AMR) as an Inside Forward on an attack duty
-	- The centre-back score is for the one you send up for corners, so it favours Jumping Reach and Heading
+	- The centre-back score is for one who stays back at corners. For the one you send up, add his "Corner target"
 	- Each score is the expected change in the team's goal difference per match, against a player with 10 in every
 	  attribute. Its weights were measured in FM24's match engine
 	- The "Rating" column in search results is the player's best score. It is blank for players who can't play any of these roles
@@ -81,8 +88,8 @@ the [Steam version of Football Manager 24](https://store.steampowered.com/app/22
 
 - Assemble the best XI from all players in search results, for a given formation, based on player role ratings
 - View squad depth, outlining the strength of your options in each position
-- Wing-backs, wide and central midfielders and central attacking midfielders have no role yet, so the best XI leaves
-  those slots empty and squad depth leaves those positions out
+- Wing-backs and wide and central midfielders have no role yet, so the best XI leaves those slots empty and squad
+  depth leaves those positions out
 
 ![Screenshot of best XI](docs/best-xi.png?v=1)
 ![Screenshot of squad depth](docs/squad-depth.png?v=1)
