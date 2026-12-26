@@ -8,6 +8,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <wchar.h>
 
 
 // Logger
@@ -32,11 +33,21 @@ bool platform_initMainThread(void);
 /** Queues a call on the main thread, from any thread. Each thread's calls run in the order it made them. */
 void platform_runOnMainThread(MainThreadCallback callback, void *data);
 
-// Paths
-void platform_getExecutableDirectory(char *buffer, size_t size);
+// Files
+#define PLATFORM_PATH_LENGTH 260
+
+/**
+ * Finds one of the app's own files, in %LOCALAPPDATA%\YaST, and creates that folder if it has to.
+ *
+ * @returns whether it could; if not, `path` is empty
+ */
+bool platform_getDataPath(const wchar_t *fileName, wchar_t path[PLATFORM_PATH_LENGTH]);
+
+/** Copies a file next to the app, which is where it used to keep them, unless `path` already exists. */
+bool platform_copyFromExecutableDirectory(const wchar_t *fileName, const wchar_t *path);
 
 /** @returns when the file was last written to, in no particular unit, or 0 if it can't be found */
-uint64_t platform_getModifiedTime(const char *path);
+uint64_t platform_getModifiedTime(const wchar_t *path);
 
 // Time
 int64_t platform_getMicroseconds(void);

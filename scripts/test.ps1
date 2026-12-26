@@ -25,6 +25,7 @@ $tests = [ordered]@{
 	'development' = @('app\helpers\development.c')
 	'interest' = @('app\helpers\interest.c')
 	'text' = @('app\helpers\text.c')
+	'options' = @('app\options.c', 'app\helpers\formatter.c', 'core\logger.c', 'platform\windows.c')
 	'cache' = @( # tests\cache.c includes cache.c itself
 		'app\injury-names.c', 'app\helpers\formatter.c', 'app\helpers\ratings.c', 'core\logger.c',
 		'platform\windows.c'
@@ -46,12 +47,7 @@ foreach ($name in $tests.Keys) {
 	$exe = Join-Path $outDir "$name-test.exe"
 	$objects = @("tests-$name.o") + @($tests[$name] | ForEach-Object { "src-$_" -replace '\\', '-' -replace '\.c$', '.o' })
 	Invoke-Native 'clang' (@($objects | ForEach-Object { Join-Path $objDir $_ }) + $resources + @('-o', $exe) + $Libraries)
-	Push-Location $outDir # where the logger writes its file
-	try {
-		& $exe
-	} finally {
-		Pop-Location
-	}
+	& $exe
 	$passed = $LASTEXITCODE -eq 0
 	Write-Output "$name $(if ($passed) { 'passed' } else { 'FAILED' })"
 	if (-not $passed) {

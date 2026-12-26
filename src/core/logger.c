@@ -8,14 +8,17 @@
 #include "platform/platform.h"
 
 
-#define LOG_FILE_PATH "yast.log"
+#define LOG_FILE_NAME "yast.log"
 
 static FILE *logFile = NULL;
 
 bool logger_init(void) {
-	logFile = fopen(LOG_FILE_PATH, "a");
+	wchar_t path[PLATFORM_PATH_LENGTH];
+	if (platform_getDataPath(L"" LOG_FILE_NAME, path)) {
+		logFile = _wfopen(path, L"a");
+	}
 	if (logFile == NULL) {
-		platform_consoleWriteError("[ERROR]: Failed to open log file: " LOG_FILE_PATH "\n", LogLevelError);
+		platform_consoleWriteError("[ERROR]: Failed to open log file: " LOG_FILE_NAME "\n", LogLevelError);
 		return false;
 	}
 

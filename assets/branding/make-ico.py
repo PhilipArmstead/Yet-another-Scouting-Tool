@@ -4,7 +4,7 @@
 """Packs PNGs into a Windows .ico.
 
 Every entry is stored as PNG rather than a bottom-up DIB. Windows has decoded PNG icon
-entries since Vista and GTK 4 requires Windows 10, so the DIB form buys no compatibility
+entries since Vista, so the DIB form buys no compatibility
 and costs a great deal of space: the 16-64px entries alone were 34KB uncompressed against
 10KB as PNG. That matters more here than for a typical icon, because the .ico is linked
 into the executable as a resource rather than shipped alongside it.

@@ -1,8 +1,11 @@
 Options
 ===
 
-These are the available options, their default values and a brief description of what they do. The options file is "hot
-reloadable" in this app, meaning changes will be reflected upon saving with no restart necessary.
+These are the available options, their default values and a brief description of what they do. They go in
+`%LOCALAPPDATA%\YaST\options.yaml` (paste that into the address bar of a File Explorer window to open it). If there
+isn't one yet, the app starts with a copy of any options.yaml that is next to YaST.exe, where earlier versions kept it.
+The options file is "hot reloadable" in this app, meaning changes will be reflected upon saving with no restart
+necessary.
 
 ### Dark mode
 

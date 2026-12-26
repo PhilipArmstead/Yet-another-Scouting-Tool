@@ -214,36 +214,44 @@ int64_t platform_getMicroseconds(void) {
 	return count.QuadPart * 1000000 / freq.QuadPart;
 }
 
-// Paths
-uint64_t platform_getModifiedTime(const char *path) {
+// Files
+uint64_t platform_getModifiedTime(const wchar_t *path) {
 	WIN32_FILE_ATTRIBUTE_DATA data;
-	if (!GetFileAttributesExA(path, GetFileExInfoStandard, &data)) {
+	if (!GetFileAttributesExW(path, GetFileExInfoStandard, &data)) {
 		return 0;
 	}
 	return (uint64_t)data.ftLastWriteTime.dwHighDateTime << 32 | data.ftLastWriteTime.dwLowDateTime;
 }
 
-void platform_getExecutableDirectory(char *buffer, const size_t size) {
-	if (size == 0) {
-		return;
+bool platform_getDataPath(const wchar_t *fileName, wchar_t path[PLATFORM_PATH_LENGTH]) {
+	path[0] = L'\0';
+	wchar_t root[PLATFORM_PATH_LENGTH];
+	const DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", root, PLATFORM_PATH_LENGTH);
+	if (length == 0 || length + wcslen(L"\\YaST\\") + wcslen(fileName) >= PLATFORM_PATH_LENGTH) {
+		LOG_ERROR("Could not find %%LOCALAPPDATA%%");
+		return false;
 	}
 
-	const DWORD length = GetModuleFileNameA(NULL, buffer, (DWORD)size);
-	if (length == 0 || length >= size) {
-		platform_consoleWriteError("Could not resolve executable path\n", LogLevelError);
-		buffer[0] = '\0';
-		return;
+	(void)swprintf(path, PLATFORM_PATH_LENGTH, L"%ls\\YaST", root);
+	if (!CreateDirectoryW(path, NULL) && GetLastError() != ERROR_ALREADY_EXISTS) {
+		LOG_ERROR("Could not create %%LOCALAPPDATA%%\\YaST (%lu)", GetLastError());
+		path[0] = L'\0';
+		return false;
 	}
+	(void)swprintf(path, PLATFORM_PATH_LENGTH, L"%ls\\YaST\\%ls", root, fileName);
+	return true;
+}
 
-	buffer[length] = '\0';
-
-	// Strip the executable filename, leaving the directory (handle both separators).
-	char *lastSlash = strrchr(buffer, '\\');
-	char *lastForward = strrchr(buffer, '/');
-	if (lastForward > lastSlash) {
-		lastSlash = lastForward;
+bool platform_copyFromExecutableDirectory(const wchar_t *fileName, const wchar_t *path) {
+	wchar_t source[PLATFORM_PATH_LENGTH];
+	const DWORD length = GetModuleFileNameW(NULL, source, PLATFORM_PATH_LENGTH);
+	if (length == 0 || length >= PLATFORM_PATH_LENGTH) {
+		return false;
 	}
-	if (lastSlash) {
-		lastSlash[1] = '\0';
+	wchar_t *name = wcsrchr(source, L'\\') + 1; // the path is always a full one
+	if ((size_t)(name - source) + wcslen(fileName) >= PLATFORM_PATH_LENGTH) {
+		return false;
 	}
+	wcscpy(name, fileName);
+	return CopyFileW(source, path, TRUE);
 }

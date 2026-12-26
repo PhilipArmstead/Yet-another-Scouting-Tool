@@ -6,6 +6,9 @@
 
 **Memory access is denied**
 
-- Make sure the application has permission to inspect and modify the Football Manager process. Linux systems may
-  restrict `/proc/<pid>/mem` or ptrace access, while Windows may require the appropriate process rights.
-- On Linux, make sure the `pidof` command is available.
+- Make sure the application may read the Football Manager process. If the game runs as administrator, the application has
+  to as well.
+
+**Anything else**
+
+- The log, `%LOCALAPPDATA%\YaST\yast.log`, may say what went wrong. Include it if you open an issue.

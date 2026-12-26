@@ -19,8 +19,7 @@ $Warnings = @(
 	'-Wmissing-prototypes', '-Wconversion', '-Wno-sign-conversion', '-Wno-missing-field-initializers'
 )
 $Defines = @(
-	'-DUNICODE', '-D_UNICODE', '-DWIN32_LEAN_AND_MEAN', '-DWINVER=0x0A00', '-D_WIN32_WINNT=0x0A00',
-	'-DARCH_WIN'
+	'-DUNICODE', '-D_UNICODE', '-DWIN32_LEAN_AND_MEAN', '-DWINVER=0x0A00', '-D_WIN32_WINNT=0x0A00'
 )
 $Libraries = @(
 	'-luser32', '-lgdi32', '-lcomctl32', '-ldwmapi', '-ld2d1', '-ldwrite', '-lwindowscodecs', '-lole32', '-luuid', '-lnormaliz', '-luxtheme'
@@ -37,10 +36,9 @@ function Get-BuildFlags([string]$Mode, [string]$Script) {
 	exit 2
 }
 
-# Every .c file under the directory (relative to the repository root), bar the other platforms' code.
+# Every .c file under the directory (relative to the repository root).
 function Get-Sources([string]$Directory) {
 	return @(Get-ChildItem -Path (Join-Path $Root $Directory) -Recurse -Filter '*.c' |
-		Where-Object { @('linux.c', 'macos.c') -notcontains $_.Name } |
 		ForEach-Object { $_.FullName })
 }
 

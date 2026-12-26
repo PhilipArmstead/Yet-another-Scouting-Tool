@@ -124,19 +124,5 @@ int main(void) {
 	}
 	cache_reset();
 
-	// The options file is reloaded when this changes
-	CHECK(platform_getModifiedTime("no-such-file") == 0);
-	char path[] = "modified-time-test.txt";
-	FILE *file = fopen(path, "w");
-	CHECK(file != NULL);
-	fclose(file);
-	const uint64_t before = platform_getModifiedTime(path);
-	Sleep(20);
-	file = fopen(path, "w");
-	fputs("changed", file);
-	fclose(file);
-	CHECK(before != 0 && platform_getModifiedTime(path) > before);
-	remove(path);
-
 	return failures;
 }

@@ -9,9 +9,12 @@ rates players by how well they play specific roles.
 It has only been tested with
 the [Steam version of Football Manager 24](https://store.steampowered.com/app/2252570/Football_Manager_2024/), v24.4.2.
 
-> **Officially supported platforms:** Linux and Windows.
->
-> macOS is not an officially supported runtime platform.
+It runs on Windows 10 (version 1703 or later) and Windows 11, and is a single file: put **YaST.exe** wherever you like
+and run it. There's nothing to install.
+
+To keep your options from an earlier version, copy its options.yaml (it's in the same folder as the old YaST.exe) to the
+folder the new YaST.exe is in before you run it for the first time. Do that before uninstalling the old version, which
+deletes the file.
 
 ## Features
 
@@ -99,8 +102,9 @@ the [Steam version of Football Manager 24](https://store.steampowered.com/app/22
 
 ## Options
 
-The app can be customised by modifying the **options.yaml** file, which is created on the first run. The options file is
-subject to a "hot-reload" meaning changes will be reflected immediately without having to restart the app.
+The app can be customised by modifying the **options.yaml** file in `%LOCALAPPDATA%\YaST`, which is created on the first
+run. The options file is subject to a "hot-reload" meaning changes will be reflected immediately without having to
+restart the app.
 
 See the [options guide](docs/OPTIONS.md) for more information.
 

@@ -16,13 +16,12 @@
 
 
 #define OPTIONS_FILE_NAME "options.yaml"
-#define OPTIONS_PATH_BUFFER_SIZE (4096 - 12)
 #define OPTIONS_LINE_BUFFER_SIZE 512
 
 extern GameContext gameContext;
 
 // Resolved once at startup and reused by the watcher; empty if it could not be resolved.
-static char optionsPath[OPTIONS_PATH_BUFFER_SIZE];
+static wchar_t optionsPath[PLATFORM_PATH_LENGTH];
 static uint64_t optionsModifiedTime;
 
 static void parseOptionsFile(FILE *file);
@@ -310,10 +309,10 @@ static void setDefaults(void) {
 
 // Writes the current in-memory defaults to a new options file so the user has one to edit.
 // The output is intentionally in the same form the parser reads back, so it round-trips.
-static void writeDefaultOptions(const char *path) {
-	FILE *file = fopen(path, "w");
+static void writeDefaultOptions(void) {
+	FILE *file = _wfopen(optionsPath, L"w");
 	if (!file) {
-		LOG_WARN("Could not create default options file '%s'; continuing with in-memory defaults", path);
+		LOG_WARN("Could not create " OPTIONS_FILE_NAME "; continuing with in-memory defaults");
 		return;
 	}
 
@@ -334,26 +333,25 @@ static void writeDefaultOptions(const char *path) {
 
 	fclose(file);
 
-	LOG_INFO("Created default options file '%s'", path);
+	LOG_INFO("Created default " OPTIONS_FILE_NAME);
 }
 
 void options_init(void) {
 	setDefaults();
 
-	char directory[OPTIONS_PATH_BUFFER_SIZE];
-	platform_getExecutableDirectory(directory, sizeof(directory));
-	if (directory[0] == '\0') {
-		LOG_WARN("Could not resolve executable directory; using default options");
+	if (!platform_getDataPath(L"" OPTIONS_FILE_NAME, optionsPath)) {
+		LOG_WARN("Nowhere to keep " OPTIONS_FILE_NAME "; using default options");
 		return;
 	}
-
-	snprintf(optionsPath, sizeof(optionsPath), "%s%s", directory, OPTIONS_FILE_NAME);
+	if (platform_copyFromExecutableDirectory(L"" OPTIONS_FILE_NAME, optionsPath)) {
+		LOG_INFO("Copied the " OPTIONS_FILE_NAME " that was next to the app");
+	}
 	optionsModifiedTime = platform_getModifiedTime(optionsPath); // before reading it, to not miss a change
 
-	FILE *file = fopen(optionsPath, "r");
+	FILE *file = _wfopen(optionsPath, L"r");
 	if (!file) {
-		LOG_INFO("Options file '%s' not found; writing defaults", optionsPath);
-		writeDefaultOptions(optionsPath);
+		LOG_INFO(OPTIONS_FILE_NAME " not found; writing defaults");
+		writeDefaultOptions();
 		optionsModifiedTime = platform_getModifiedTime(optionsPath);
 		return;
 	}
@@ -361,15 +359,15 @@ void options_init(void) {
 	parseOptionsFile(file);
 	fclose(file);
 
-	LOG_DEBUG("Loaded options from '%s'", optionsPath);
+	LOG_DEBUG("Loaded " OPTIONS_FILE_NAME);
 }
 
 // Re-reads the options file from scratch, falling back to defaults for anything it no longer
 // defines, then repaints every open window so new formations take effect immediately.
 static void reloadOptions(void) {
-	FILE *file = fopen(optionsPath, "r");
+	FILE *file = _wfopen(optionsPath, L"r");
 	if (!file) {
-		LOG_WARN("Options file '%s' disappeared; keeping current options", optionsPath);
+		LOG_WARN(OPTIONS_FILE_NAME " disappeared; keeping current options");
 		return;
 	}
 
@@ -377,7 +375,7 @@ static void reloadOptions(void) {
 	parseOptionsFile(file);
 	fclose(file);
 
-	LOG_INFO("Reloaded options from '%s'", optionsPath);
+	LOG_INFO("Reloaded " OPTIONS_FILE_NAME);
 
 	// The rating colours depend on the palette
 	formatter_init();

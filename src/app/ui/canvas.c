@@ -186,7 +186,7 @@ static bool initFactories(void) {
 		return true;
 	}
 
-	(void)CoInitializeEx(NULL, COINIT_APARTMENTTHREADED); // harmless if GTK already has
+	(void)CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
 	HRESULT result = S_OK;
 	if (factory == NULL) {
 		result = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, &IID_ID2D1Factory, NULL, (void **)&factory);
