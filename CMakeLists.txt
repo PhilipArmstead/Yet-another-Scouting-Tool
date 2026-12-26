@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 cmake_minimum_required(VERSION 3.21)
-project(YaST VERSION 24.0.151 LANGUAGES C)
+project(YaST VERSION 24.0.152 LANGUAGES C)
 
 # Pinned, because target_compile_features() only sets a minimum and newer compilers default to C23
 set(CMAKE_C_STANDARD 17)
