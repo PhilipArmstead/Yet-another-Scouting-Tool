@@ -251,14 +251,28 @@ static int32_t judgeAbility(const Offer *offer) {
 	};
 	const Player *player = offer->player;
 	const int32_t ca = player->ca;
-	const int32_t doubt = (20 - JUDGING_ABILITY) / (ca <= 60 ? 5 : ca <= 80 ? 4 : ca <= 100 ? 3 : ca <= 130 ? 2 : 1);
+	int32_t divisor = 1;
+	if (ca <= 60) {
+		divisor = 5;
+	} else if (ca <= 80) {
+		divisor = 4;
+	} else if (ca <= 100) {
+		divisor = 3;
+	} else if (ca <= 130) {
+		divisor = 2;
+	}
+	const int32_t doubt = (20 - JUDGING_ABILITY) / divisor;
 
 	int32_t bias = 0;
 	const int8_t style = offer->managedClub->latestStyle;
 	if (style >= 0) {
 		const int32_t standard = getReputation(offer->to) / 100;
-		int32_t fit = -(standard < 50 ? maximum(35, minimum(45, standard)) + 5 :
-			standard == 50 ? 50 : maximum(55, minimum(65, standard)) - 5);
+		int32_t fit = -50;
+		if (standard < 50) {
+			fit = -(maximum(35, minimum(45, standard)) + 5);
+		} else if (standard > 50) {
+			fit = -(maximum(55, minimum(65, standard)) - 5);
+		}
 		for (uint8_t i = 0; i < (style == 1 ? 5 : 4); ++i) {
 			fit += getAttribute(player, styles[style][i]);
 		}
