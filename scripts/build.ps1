@@ -13,6 +13,11 @@ $outDir = Join-Path $Root "bin\$Mode"
 $objDir = Join-Path $outDir 'obj\app'
 New-Item -ItemType Directory -Force $objDir | Out-Null
 
+# Mock data leaves the code that reads the game unused
+if (Select-String -Quiet -Path "$Root\src\app\config.h" -Pattern '^\s*#define (MOCKS_MODE|PLAYER_BY_ID)') {
+	$Warnings += '-Wno-unused', '-Wno-unused-parameter'
+}
+
 # What the windows that still use GTK load: their layouts, styles, icons and flags.
 $files = Get-ChildItem -Path "$Root\layouts\*", "$Root\assets\icons\*", "$Root\assets\flags\*" -File |
 	ForEach-Object { "<file>$($_.FullName.Substring($Root.Length + 1) -replace '\\', '/')</file>" }

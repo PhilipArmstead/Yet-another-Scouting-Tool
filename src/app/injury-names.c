@@ -4,9 +4,10 @@
 #include "injury-names.h"
 #include "core/logger.h"
 
-#include <glib.h>
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
+#include <windows.h>
 
 
 // The game ships a couple of hundred injury names; overflowing the table costs a name, not a crash.
@@ -23,8 +24,8 @@
  */
 static const char *names[INJURY_NAME_CAPACITY] = {""};
 static uint16_t slots[INJURY_NAME_SLOT_COUNT];
-static gint count = 1;
-static GMutex lock;
+static atomic_int count = 1;
+static SRWLOCK lock = SRWLOCK_INIT;
 
 static uint32_t hashName(const char *name, const uint8_t length) {
 	uint32_t hash = 2166136261u;
@@ -40,28 +41,28 @@ uint16_t injuryNames_intern(const char *name, const uint8_t length) {
 		return INJURY_NAME_NONE;
 	}
 
-	g_mutex_lock(&lock);
+	AcquireSRWLockExclusive(&lock);
 
 	uint32_t slot = hashName(name, length) & (INJURY_NAME_SLOT_COUNT - 1);
 	while (slots[slot] != INJURY_NAME_NONE) {
 		const char *candidate = names[slots[slot]];
 		if (candidate[length] == '\0' && memcmp(candidate, name, length) == 0) {
 			const uint16_t index = slots[slot];
-			g_mutex_unlock(&lock);
+			ReleaseSRWLockExclusive(&lock);
 			return index;
 		}
 		slot = slot + 1 & INJURY_NAME_SLOT_COUNT - 1;
 	}
 
 	if (count == INJURY_NAME_CAPACITY) {
-		g_mutex_unlock(&lock);
+		ReleaseSRWLockExclusive(&lock);
 		LOG_WARN("Injury name table is full; \"%.*s\" will show without a name", length, name);
 		return INJURY_NAME_NONE;
 	}
 
 	char *copy = malloc((size_t)length + 1);
 	if (copy == NULL) {
-		g_mutex_unlock(&lock);
+		ReleaseSRWLockExclusive(&lock);
 		LOG_ERROR("Failed to allocate memory for an injury name");
 		return INJURY_NAME_NONE;
 	}
@@ -72,27 +73,27 @@ uint16_t injuryNames_intern(const char *name, const uint8_t length) {
 	const uint16_t index = (uint16_t)count;
 	names[index] = copy;
 	// Published last: a reader that sees this count is guaranteed to see the string behind it.
-	g_atomic_int_set(&count, count + 1);
+	atomic_store(&count, index + 1);
 	slots[slot] = index;
 
-	g_mutex_unlock(&lock);
+	ReleaseSRWLockExclusive(&lock);
 
 	return index;
 }
 
 const char *injuryNames_get(const uint16_t index) {
-	return index < (uint16_t)g_atomic_int_get(&count) ? names[index] : "";
+	return index < atomic_load(&count) ? names[index] : "";
 }
 
 void injuryNames_destroy(void) {
-	g_mutex_lock(&lock);
+	AcquireSRWLockExclusive(&lock);
 
-	for (gint i = 1; i < count; ++i) {
+	for (int i = 1; i < count; ++i) {
 		free((void*)names[i]);
 		names[i] = NULL;
 	}
 	memset(slots, 0, sizeof(slots));
-	g_atomic_int_set(&count, 1);
+	atomic_store(&count, 1);
 
-	g_mutex_unlock(&lock);
+	ReleaseSRWLockExclusive(&lock);
 }

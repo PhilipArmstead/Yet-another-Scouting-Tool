@@ -6,6 +6,8 @@
 #include "app/entities.h"
 #include "types/position.h"
 
+#include <stddef.h>
+
 #include <math.h>
 
 // For players without a club, or before the clubs are cached

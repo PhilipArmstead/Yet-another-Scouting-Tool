@@ -5,13 +5,15 @@
 
 #include "app/types.h"
 
+#include <inttypes.h>
+#include <stdbool.h>
 #include <stdlib.h>
 
 
 bool logger_init(void);
 void logger_shutdown(void);
 void logger_flush(void);
-void logger_output(LogLevel level, const char *message, ...) G_GNUC_PRINTF(2, 3);
+void logger_output(LogLevel level, const char *message, ...) __attribute__((format(printf, 2, 3)));
 
 #define ERROR_EXIT(...) { LOG_FATAL(__VA_ARGS__); exit(1); }
 #define ERROR_RETURN(R, ...) { LOG_FATAL(__VA_ARGS__); return (R); }

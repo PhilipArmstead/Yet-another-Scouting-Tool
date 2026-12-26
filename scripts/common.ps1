@@ -26,7 +26,7 @@ $Defines = @(
 	'-DARCH_WIN'
 )
 $Libraries = @(
-	'-luser32', '-lgdi32', '-lcomctl32', '-ldwmapi', '-ld2d1', '-ldwrite', '-lwindowscodecs', '-lole32', '-luuid'
+	'-luser32', '-lgdi32', '-lcomctl32', '-ldwmapi', '-ld2d1', '-ldwrite', '-lwindowscodecs', '-lole32', '-luuid', '-lnormaliz'
 )
 
 # The compiler flags of a build mode; exits with a usage message for an unknown one.

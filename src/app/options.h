@@ -4,4 +4,6 @@
 #pragma once
 
 void options_init(void);
-void options_shutdown(void);
+
+/** Picks up edits to the options file. Cheap enough to call every second. */
+void options_reloadIfChanged(void);

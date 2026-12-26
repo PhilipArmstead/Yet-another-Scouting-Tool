@@ -145,6 +145,67 @@ void platform_openProcess(ProcessContext *context) {
 	context->moduleBaseAddress = baseAddr;
 }
 
+void platform_closeProcess(ProcessContext *context) {
+	if (context->handle != NULL) {
+		CloseHandle(context->handle);
+	}
+	*context = (ProcessContext){0};
+}
+
+// Threads
+#define WM_RUN_CALLBACK (WM_APP + 1)
+
+// Messages posted to a window, unlike a thread's, still arrive while Windows runs a loop of its own,
+// as it does for as long as a window is being dragged
+static HWND mainThreadWindow;
+
+static LRESULT CALLBACK handleMainThreadMessage(
+	HWND window,
+	const UINT message,
+	const WPARAM wParam,
+	const LPARAM lParam
+) {
+	if (message == WM_RUN_CALLBACK) {
+		((MainThreadCallback)wParam)((void*)lParam);
+		return 0;
+	}
+	return DefWindowProcW(window, message, wParam, lParam);
+}
+
+bool platform_initMainThread(void) {
+	const WNDCLASSW windowClass = {
+		.lpfnWndProc = handleMainThreadMessage,
+		.hInstance = GetModuleHandleW(NULL),
+		.lpszClassName = L"YastMainThread",
+	};
+	RegisterClassW(&windowClass);
+	mainThreadWindow = CreateWindowExW(
+		0,
+		windowClass.lpszClassName,
+		NULL,
+		0,
+		0,
+		0,
+		0,
+		0,
+		HWND_MESSAGE,
+		NULL,
+		windowClass.hInstance,
+		NULL
+	);
+	if (mainThreadWindow == NULL) {
+		LOG_ERROR("Could not create the main thread's message window (%lu)", GetLastError());
+		return false;
+	}
+	return true;
+}
+
+void platform_runOnMainThread(const MainThreadCallback callback, void *data) {
+	if (!PostMessageW(mainThreadWindow, WM_RUN_CALLBACK, (WPARAM)callback, (LPARAM)data)) {
+		LOG_ERROR("Could not queue a call on the main thread (%lu)", GetLastError());
+	}
+}
+
 // Time
 int64_t platform_getMicroseconds(void) {
 	LARGE_INTEGER freq, count;
@@ -154,6 +215,14 @@ int64_t platform_getMicroseconds(void) {
 }
 
 // Paths
+uint64_t platform_getModifiedTime(const char *path) {
+	WIN32_FILE_ATTRIBUTE_DATA data;
+	if (!GetFileAttributesExA(path, GetFileExInfoStandard, &data)) {
+		return 0;
+	}
+	return (uint64_t)data.ftLastWriteTime.dwHighDateTime << 32 | data.ftLastWriteTime.dwLowDateTime;
+}
+
 void platform_getExecutableDirectory(char *buffer, const size_t size) {
 	if (size == 0) {
 		return;

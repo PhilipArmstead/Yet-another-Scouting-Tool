@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "types/gtk-widgets.h"
+
 typedef struct {
 	GtkEntryBuffer *minAge;
 	GtkEntryBuffer *maxAge;

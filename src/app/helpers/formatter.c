@@ -7,6 +7,7 @@
 #include "core/logger.h"
 
 #include <string.h>
+#include <stdio.h>
 
 
 extern GameContext gameContext;

@@ -8,8 +8,13 @@
 #include "app/search-handler.h"
 #include "app/ui.h"
 #include "app/callbacks/filters.h"
+#include "app/helpers/text.h"
 #include "core/logger.h"
 #include "platform/platform.h"
+
+#include <process.h>
+#include <stdatomic.h>
+#include <windows.h>
 
 
 extern GameContext gameContext;
@@ -19,10 +24,9 @@ extern GameContext gameContext;
  * the value it started with, so anything that no longer matches belongs to a superceded keystroke —
  * or to a window that is going away — and is thrown away instead of touching the UI.
  *
- * Only the main thread writes it, but the workers read it, so every access goes through
- * g_atomic_int_*.
+ * Only the main thread writes it, but the workers read it.
  */
-static gint searchGeneration = 0;
+static atomic_int searchGeneration = 0;
 
 static void runThreadedSearch(SearchContext *context);
 
@@ -33,7 +37,7 @@ static void onSearchEntryDestroy(GtkWidget *widget, gpointer userData) {
 	(void)widget;
 	(void)userData;
 
-	g_atomic_int_add(&searchGeneration, 1);
+	atomic_fetch_add(&searchGeneration, 1);
 }
 
 void clubSearch_init(void) {
@@ -66,9 +70,9 @@ void callbacks_OnClubNameChange(GtkEditable *editable, SearchDatalist *dataList)
 	SearchContext *context = malloc(sizeof(SearchContext));
 	context->dataList = dataList;
 	context->count = 0;
-	// g_atomic_int_add returns the previous value, so this records the generation the keystroke
+	// atomic_fetch_add returns the previous value, so this records the generation the keystroke
 	// establishes; every search started before it is now stale.
-	context->generation = g_atomic_int_add(&searchGeneration, 1) + 1;
+	context->generation = atomic_fetch_add(&searchGeneration, 1) + 1;
 	strncpy(context->searchValue, searchValue, CLUB_SEARCH_NAME_LENGTH - 1);
 	context->searchValue[CLUB_SEARCH_NAME_LENGTH - 1] = '\0';
 
@@ -136,14 +140,14 @@ void callbacks_onClubNameSelected(
 }
 
 // This runs on the main thread; it's safe to modify the UI
-static gboolean updateUIWithResults(gpointer userData) {
+static void updateUIWithResults(void *userData) {
 	SearchContext *context = userData;
 
 	// Authoritative staleness check: this runs on the main thread, so neither a newer keystroke nor
 	// the window teardown can slip in between here and the last gtk_* call below.
-	if (context->generation != g_atomic_int_get(&searchGeneration)) {
+	if (context->generation != atomic_load(&searchGeneration)) {
 		free(context);
-		return G_SOURCE_REMOVE;
+		return;
 	}
 
 	const SearchDatalist *dataList = context->dataList;
@@ -173,7 +177,6 @@ static gboolean updateUIWithResults(gpointer userData) {
 	}
 
 	free(context);
-	return G_SOURCE_REMOVE; // Don't repeat this callback
 }
 
 // This runs on the worker thread; CPU-intensive work only
@@ -182,11 +185,12 @@ static void runSearch(SearchContext *context) {
 	const int64_t timeStart = platform_getMicroseconds();
 #endif
 
-	const char *searchValue = context->searchValue;
+	wchar_t query[TEXT_FOLD_LENGTH];
+	text_foldQuery(context->searchValue, query);
 
 	// Typing queues one worker per keystroke, so bail before taking the lock if a later keystroke
 	// has already superseded this search. Purely an optimisation; updateUIWithResults re-checks.
-	if (g_atomic_int_get(&searchGeneration) != context->generation) {
+	if (atomic_load(&searchGeneration) != context->generation) {
 		free(context);
 		return;
 	}
@@ -203,8 +207,8 @@ static void runSearch(SearchContext *context) {
 	// Add matching options
 	for (uint64_t i = 0; i < gameContext.clubCount && count < CLUB_SEARCH_LIMIT; i++) {
 		if (
-			g_str_match_string(searchValue, gameContext.clubs[i].name, TRUE)
-			|| g_str_match_string(searchValue, gameContext.clubs[i].shortName, TRUE)
+			text_matches(query, gameContext.clubs[i].name)
+			|| text_matches(query, gameContext.clubs[i].shortName)
 		) {
 			indices[count] = i;
 			++count;
@@ -242,23 +246,21 @@ static void runSearch(SearchContext *context) {
 	);
 
 	// Schedule UI update on the main thread
-	g_idle_add(updateUIWithResults, context);
+	platform_runOnMainThread(updateUIWithResults, context);
 }
 
-static gpointer threadFunction(gpointer arg) {
+static unsigned __stdcall threadFunction(void *arg) {
 	runSearch(arg);
-	return NULL;
+	return 0;
 }
 
 static void runThreadedSearch(SearchContext *context) {
-	GError *error = NULL;
-	GThread *thread = g_thread_try_new("club-search", threadFunction, context, &error);
+	HANDLE thread = (HANDLE)_beginthreadex(NULL, 0, threadFunction, context, 0, NULL);
 	if (thread == NULL) {
-		LOG_ERROR("Failed to create club-search thread: %s", error->message);
-		g_clear_error(&error);
+		LOG_ERROR("Failed to create club-search thread: %s", strerror(errno));
 		free(context);
 		return;
 	}
 
-	g_thread_unref(thread);
+	CloseHandle(thread); // leaves it running
 }

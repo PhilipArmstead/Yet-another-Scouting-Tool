@@ -17,7 +17,10 @@
 #include "core/logger.h"
 #include "platform/platform.h"
 
+#include <process.h>
+#include <stdatomic.h>
 #include <stdlib.h>
+#include <windows.h>
 
 #include "ui.h"
 
@@ -25,8 +28,8 @@
 extern ProcessContext processContext;
 extern GameContext gameContext;
 
-static GThread *threads[THREAD_COUNT];
-static gint cacheInProgress = false;
+static HANDLE threads[THREAD_COUNT];
+static atomic_bool cacheInProgress = false;
 static uint8_t completedThreads = 0;
 
 /**
@@ -43,16 +46,11 @@ static uint32_t cacheGeneration = 0;
  * gameContext.clubs when the main thread decides to free it. Every swap and free of that buffer is
  * taken under this lock, and the search holds it for the length of its scan.
  */
-static GMutex clubsLock;
+static SRWLOCK clubsLock = SRWLOCK_INIT;
 
 // Filled by the player workers and swapped into gameContext once the last of them finishes.
 static Player *stagingPlayers = NULL;
 static uint64_t stagingPlayerCount = 0;
-
-typedef struct {
-	uint32_t generation;
-	uint8_t index;
-} Worker;
 
 typedef struct {
 	Nation *nations;
@@ -66,17 +64,17 @@ typedef struct {
 	uint32_t generation;
 } ClubsPublish;
 
-static gboolean onWorkerComplete(gpointer userData);
+static void onWorkerComplete(void *userData);
 static void cachePlayers(uint8_t workerIndex);
 static void cacheClubs(uint32_t generation);
 static void cacheNations(uint32_t generation);
 
 void cache_lockClubs(void) {
-	g_mutex_lock(&clubsLock);
+	AcquireSRWLockExclusive(&clubsLock);
 }
 
 void cache_unlockClubs(void) {
-	g_mutex_unlock(&clubsLock);
+	ReleaseSRWLockExclusive(&clubsLock);
 }
 
 /**
@@ -97,24 +95,26 @@ static void invalidatePlayerTable(void) {
 	}
 }
 
-static gpointer threadFunction(gpointer arg) {
-	Worker *worker = arg;
+/** @param arg - the generation in the high 32 bits, and the worker's index in the low ones */
+static unsigned __stdcall threadFunction(void *arg) {
+	const uint32_t generation = (uint32_t)((uintptr_t)arg >> 32);
+	const uint8_t index = (uint8_t)(uintptr_t)arg;
 
-	if (worker->index == 0) {
-		cacheNations(worker->generation);
-	} else if (worker->index == 1) {
-		cacheClubs(worker->generation);
+	if (index == 0) {
+		cacheNations(generation);
+	} else if (index == 1) {
+		cacheClubs(generation);
 	} else {
-		cachePlayers(worker->index - NON_PLAYERS_THREAD_COUNT);
+		cachePlayers(index - NON_PLAYERS_THREAD_COUNT);
 	}
 	// Posted on every exit path, so cacheInProgress is always cleared once the run is over.
-	g_idle_add(onWorkerComplete, worker);
+	platform_runOnMainThread(onWorkerComplete, (void*)(uintptr_t)generation);
 
-	return NULL;
+	return 0;
 }
 
 // Swaps a finished buffer into gameContext, replacing whatever it held before.
-static gboolean publishNations(gpointer userData) {
+static void publishNations(void *userData) {
 	NationsPublish *publish = userData;
 
 	if (publish->generation == cacheGeneration) {
@@ -127,12 +127,10 @@ static gboolean publishNations(gpointer userData) {
 		free(publish->nations);
 	}
 
-	g_free(publish);
-
-	return G_SOURCE_REMOVE;
+	free(publish);
 }
 
-static gboolean publishClubs(gpointer userData) {
+static void publishClubs(void *userData) {
 	ClubsPublish *publish = userData;
 
 	if (publish->generation == cacheGeneration) {
@@ -147,9 +145,7 @@ static gboolean publishClubs(gpointer userData) {
 		free(publish->clubs);
 	}
 
-	g_free(publish);
-
-	return G_SOURCE_REMOVE;
+	free(publish);
 }
 
 /**
@@ -162,11 +158,12 @@ static gboolean publishClubs(gpointer userData) {
  * Use cache_reset() when the buffers must actually go, i.e. when the process is gone.
  */
 void cache_clear(void) {
-	g_atomic_int_set(&cacheInProgress, false);
+	atomic_store(&cacheInProgress, false);
 
 	for (uint8_t i = 0; i < THREAD_COUNT; i++) {
 		if (threads[i] != NULL) {
-			g_thread_join(threads[i]);
+			WaitForSingleObject(threads[i], INFINITE);
+			CloseHandle(threads[i]);
 			threads[i] = NULL;
 		}
 	}
@@ -238,7 +235,7 @@ static void cacheNations(const uint32_t generation) {
 	}
 
 	for (uint64_t i = 0; i < nationCount; i++) {
-		if (!g_atomic_int_get(&cacheInProgress)) {
+		if (!atomic_load(&cacheInProgress)) {
 			LOG_DEBUG("Ending nations cache early");
 			free(nations);
 			return;
@@ -288,11 +285,16 @@ static void cacheNations(const uint32_t generation) {
 	nations[170] = PLAYER_BY_ID_NATION_2;
 #endif
 
-	NationsPublish *publish = g_new(NationsPublish, 1);
+	NationsPublish *publish = malloc(sizeof(NationsPublish));
+	if (publish == NULL) {
+		LOG_ERROR("Failed to allocate memory to publish the nations");
+		free(nations);
+		return;
+	}
 	publish->nations = nations;
 	publish->count = nationCount;
 	publish->generation = generation;
-	g_idle_add(publishNations, publish);
+	platform_runOnMainThread(publishNations, publish);
 
 	LOG_DEBUG(
 		"Cached %" PRIu64 " nations in %" PRId64 " microseconds",
@@ -329,7 +331,7 @@ static void cacheClubs(const uint32_t generation) {
 	uint64_t missed = 0;
 	uint8_t squadListBuffer[16];
 	for (uint64_t i = 0; i < clubCount; i++) {
-		if (!g_atomic_int_get(&cacheInProgress)) {
+		if (!atomic_load(&cacheInProgress)) {
 			LOG_DEBUG("Ending clubs cache early");
 			free(clubs);
 			return;
@@ -438,11 +440,16 @@ static void cacheClubs(const uint32_t generation) {
 	const uint64_t cachedClubCount = clubCount;
 #endif
 
-	ClubsPublish *publish = g_new(ClubsPublish, 1);
+	ClubsPublish *publish = malloc(sizeof(ClubsPublish));
+	if (publish == NULL) {
+		LOG_ERROR("Failed to allocate memory to publish the clubs");
+		free(clubs);
+		return;
+	}
 	publish->clubs = clubs;
 	publish->count = cachedClubCount;
 	publish->generation = generation;
-	g_idle_add(publishClubs, publish);
+	platform_runOnMainThread(publishClubs, publish);
 
 	LOG_DEBUG(
 		"Cached %" PRIu64 " clubs in %" PRId64 " microseconds",
@@ -465,7 +472,7 @@ static void cachePlayers(const uint8_t workerIndex) {
 	readFromMemory(processContext.handle, processContext.moduleBaseAddress + PLAYER_LIST_PTR_BASE, 8, bytes);
 	const uint64_t playerStart = hexBytesToInt(bytes, 8);
 	for (uint64_t i = start; i < end; i++) {
-		if (!g_atomic_int_get(&cacheInProgress)) {
+		if (!atomic_load(&cacheInProgress)) {
 			LOG_DEBUG("Ending players cache early");
 			return;
 		}
@@ -508,7 +515,7 @@ static void cachePlayers(const uint8_t workerIndex) {
 }
 
 void cache_run(void) {
-	if (g_atomic_int_get(&cacheInProgress)) {
+	if (atomic_load(&cacheInProgress)) {
 		return;
 	}
 
@@ -542,33 +549,32 @@ void cache_run(void) {
 	// and in cache_clear(), which joins every worker first.
 	++cacheGeneration;
 	completedThreads = 0;
-	g_atomic_int_set(&cacheInProgress, true);
+	atomic_store(&cacheInProgress, true);
 	for (uint8_t i = 0; i < THREAD_COUNT; i++) {
-		char buffer[12] = {0};
-		snprintf(buffer, sizeof(buffer), "worker-%d", i);
-		Worker *worker = g_new(Worker, 1);
-		worker->generation = cacheGeneration;
-		worker->index = i;
-		threads[i] = g_thread_new(buffer, threadFunction, worker);
+		void *arg = (void*)((uintptr_t)cacheGeneration << 32 | i);
+		if (threads[i] != NULL) {
+			CloseHandle(threads[i]); // the previous run's, which has finished
+		}
+		threads[i] = (HANDLE)_beginthreadex(NULL, 0, threadFunction, arg, 0, NULL);
+		if (threads[i] == NULL) {
+			LOG_ERROR("Failed to create cache thread %d; doing its work on this one", i);
+			threadFunction(arg);
+		}
 	}
 }
 
-static gboolean onWorkerComplete(gpointer userData) {
-	Worker *worker = userData;
-	const uint32_t generation = worker->generation;
-	g_free(worker);
-
-	if (generation != cacheGeneration) {
+static void onWorkerComplete(void *userData) {
+	if ((uint32_t)(uintptr_t)userData != cacheGeneration) {
 		LOG_DEBUG("Ignoring worker from an abandoned cache run");
-		return G_SOURCE_REMOVE;
+		return;
 	}
 
 	// Clearing cacheInProgress any earlier tells the still-running workers to abandon their lists. The players
 	// also wait for the clubs and nations, which are published before their workers complete, to score interest.
 	if (++completedThreads < THREAD_COUNT) {
-		return G_SOURCE_REMOVE;
+		return;
 	}
-	g_atomic_int_set(&cacheInProgress, false);
+	atomic_store(&cacheInProgress, false);
 
 	interest_update(stagingPlayers, stagingPlayerCount);
 	free(gameContext.players);
@@ -586,6 +592,4 @@ static gboolean onWorkerComplete(gpointer userData) {
 
 	invalidatePlayerTable();
 	ui_rebindPlayerWindows();
-
-	return G_SOURCE_REMOVE;
 }

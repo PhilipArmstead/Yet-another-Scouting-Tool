@@ -5,7 +5,6 @@
 #include "app/player.h"
 #include "app/types.h"
 #include "app/ui.h"
-#include "app/helpers/file-watcher.h"
 #include "app/helpers/formatter.h"
 #include "app/helpers/vector.h"
 #include "core/logger.h"
@@ -24,10 +23,9 @@ extern GameContext gameContext;
 
 // Resolved once at startup and reused by the watcher; empty if it could not be resolved.
 static char optionsPath[OPTIONS_PATH_BUFFER_SIZE];
-static FileWatcher *optionsWatcher;
+static uint64_t optionsModifiedTime;
 
 static void parseOptionsFile(FILE *file);
-static void watchOptionsFile(void);
 
 typedef struct {
 	Formation current;
@@ -350,12 +348,13 @@ void options_init(void) {
 	}
 
 	snprintf(optionsPath, sizeof(optionsPath), "%s%s", directory, OPTIONS_FILE_NAME);
+	optionsModifiedTime = platform_getModifiedTime(optionsPath); // before reading it, to not miss a change
 
 	FILE *file = fopen(optionsPath, "r");
 	if (!file) {
 		LOG_INFO("Options file '%s' not found; writing defaults", optionsPath);
 		writeDefaultOptions(optionsPath);
-		watchOptionsFile();
+		optionsModifiedTime = platform_getModifiedTime(optionsPath);
 		return;
 	}
 
@@ -363,15 +362,11 @@ void options_init(void) {
 	fclose(file);
 
 	LOG_DEBUG("Loaded options from '%s'", optionsPath);
-
-	watchOptionsFile();
 }
 
 // Re-reads the options file from scratch, falling back to defaults for anything it no longer
 // defines, then repaints every open window so new formations take effect immediately.
-static void reloadOptions(void *userData) {
-	(void)userData;
-
+static void reloadOptions(void) {
 	FILE *file = fopen(optionsPath, "r");
 	if (!file) {
 		LOG_WARN("Options file '%s' disappeared; keeping current options", optionsPath);
@@ -394,16 +389,13 @@ static void reloadOptions(void *userData) {
 	ui_refreshAllWindows();
 }
 
-static void watchOptionsFile(void) {
-	if (optionsWatcher) {
-		return;
+void options_reloadIfChanged(void) {
+	const uint64_t modifiedTime = platform_getModifiedTime(optionsPath);
+	// An editor may take the file away for a moment while it saves
+	if (modifiedTime != 0 && modifiedTime != optionsModifiedTime) {
+		optionsModifiedTime = modifiedTime;
+		reloadOptions();
 	}
-	optionsWatcher = fileWatcher_create(optionsPath, reloadOptions, NULL);
-}
-
-void options_shutdown(void) {
-	fileWatcher_destroy(optionsWatcher);
-	optionsWatcher = NULL;
 }
 
 // Parses an already-opened options file into `gameContext.options`, overriding the defaults.

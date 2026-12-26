@@ -3,6 +3,11 @@
 
 #pragma once
 
+#include "types/entities.h"
+#include "types/gtk-widgets.h"
+
+#include <stdint.h>
+
 #define NATIONALITY_SEARCH_LIMIT 30
 #define CLUB_SEARCH_LIMIT 30
 #define CLUB_SEARCH_NAME_LENGTH 40
@@ -31,5 +36,5 @@ typedef struct {
 	uint64_t count;
 	// Value of the club-search generation counter when this search started. Anything that no
 	// longer matches has been superseded and is discarded rather than rendered.
-	gint generation;
+	int generation;
 } SearchContext;

@@ -20,6 +20,11 @@ $tests = [ordered]@{
 	'ratings' = @('app\helpers\ratings.c')
 	'development' = @('app\helpers\development.c')
 	'interest' = @('app\helpers\interest.c')
+	'text' = @('app\helpers\text.c')
+	'cache' = @( # tests\cache.c includes cache.c itself
+		'app\injury-names.c', 'app\helpers\formatter.c', 'app\helpers\ratings.c', 'core\logger.c',
+		'platform\windows.c'
+	)
 	'player-info' = @(
 		'app\player-snapshot.c', 'app\helpers\formatter.c', 'app\helpers\icons.c', 'app\helpers\ratings.c',
 		'app\ui\canvas.c', 'app\ui\player-info.c', 'core\logger.c', 'platform\windows.c'

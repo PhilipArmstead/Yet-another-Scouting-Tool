@@ -3,10 +3,11 @@
 
 #pragma once
 
+#include <stdbool.h>
 #include <stdint.h>
-#include <gtk/gtk.h>
 
 #include "types/entities.h"
+#include "types/gtk-widgets.h"
 #include "types/logger.h"
 #include "types/position.h"
 #include "types/options.h"

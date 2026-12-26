@@ -3,6 +3,9 @@
 
 #include "date.h"
 
+#include <stdio.h>
+#include <string.h>
+
 
 const char *date_getOrdinal(uint16_t day) {
 	if (day >= 11 && day <= 13) {

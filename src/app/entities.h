@@ -5,6 +5,8 @@
 
 #include "app/types.h"
 
+#include <stddef.h>
+
 
 extern GameContext gameContext;
 

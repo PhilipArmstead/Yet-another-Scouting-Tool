@@ -19,23 +19,31 @@
 #include "core/logger.h"
 #include "platform/platform.h"
 
+#include <windows.h>
+
 
 ProcessContext processContext = {0};
 GameContext gameContext = {.gameKey = 1};
 
 static void activate(GtkApplication *app);
-static gboolean update(gpointer userData);
+static void update(void);
 static void handleDisconnect(void);
 static void handleConnect(void);
 static inline void updateWhileConnected(void);
 static inline void updateWhileDisconnected(void);
-static guint cacheTimeoutId;
-static gboolean scheduleCacheRun(gpointer data);
+static UINT_PTR cacheTimerId;
+static void CALLBACK onUpdateTimer(HWND window, UINT message, UINT_PTR id, DWORD time);
+static void CALLBACK onCacheTimer(HWND window, UINT message, UINT_PTR id, DWORD time);
 
 int main(const int argc, char **argv) {
 	logger_init();
 
 	LOG_INFO("App started");
+
+	if (!platform_initMainThread()) {
+		logger_shutdown();
+		return 1;
+	}
 
 	GtkApplication *app = gtk_application_new("com.philarmstead.yast", G_APPLICATION_DEFAULT_FLAGS);
 	gameContext.app = app;
@@ -43,7 +51,6 @@ int main(const int argc, char **argv) {
 	const int status = g_application_run(G_APPLICATION(app), argc, argv);
 	g_object_unref(app);
 
-	options_shutdown();
 	injuryNames_destroy();
 	logger_shutdown();
 
@@ -64,13 +71,11 @@ static void activate(GtkApplication *app) {
 	callbacks_init();
 	playerTable_init();
 
-	g_timeout_add(1000, update, NULL);
-	update(NULL);
+	SetTimer(NULL, 0, 1000, onUpdateTimer);
+	update();
 }
 
-static gboolean update(gpointer userData) {
-	(void)userData;
-
+static void update(void) {
 #ifndef MOCKS_MODE
 	if (processContext.handle != NULL) {
 		updateWhileConnected();
@@ -82,7 +87,16 @@ static gboolean update(gpointer userData) {
 #endif
 	// Checked every time, because changing job or human manager doesn't move the game's clock on
 	ui_updateMyClubButton();
-	return G_SOURCE_CONTINUE;
+}
+
+static void CALLBACK onUpdateTimer(HWND window, const UINT message, const UINT_PTR id, const DWORD time) {
+	(void)window;
+	(void)message;
+	(void)id;
+	(void)time;
+
+	options_reloadIfChanged();
+	update();
 }
 
 
@@ -131,11 +145,11 @@ static inline void updateWhileConnected(void) {
 			cache_clear();
 			ui_setCurrentStatus("Caching data");
 
-			if (cacheTimeoutId != 0) {
-				g_source_remove(cacheTimeoutId);
+			if (cacheTimerId != 0) {
+				KillTimer(NULL, cacheTimerId);
 			}
 
-			cacheTimeoutId = g_timeout_add(1000, scheduleCacheRun, NULL);
+			cacheTimerId = SetTimer(NULL, 0, 1000, onCacheTimer);
 		} else {
 			// No rebuild is coming, so nothing stale is worth holding on to.
 			cache_reset();
@@ -157,15 +171,14 @@ static inline void updateWhileDisconnected(void) {
 
 
 static void handleDisconnect(void) {
-	processContext.handle = NULL;
-
 	gameContext.gameKey = 1; // Setting this to 0 means we can't tell when it's NULL in game
 	gameContext.gameVersion[0] = '\0';
 	gameContext.currentDate = (DateTime){0};
 
-	cache_reset();
+	cache_reset(); // stops the threads that read from the process
+	platform_closeProcess(&processContext);
 
-	update(NULL);
+	update();
 }
 
 static void handleConnect(void) {
@@ -174,14 +187,15 @@ static void handleConnect(void) {
 		processContext.pid,
 		(void*)processContext.moduleBaseAddress
 	);
-	update(NULL);
+	update();
 }
 
-static gboolean scheduleCacheRun(gpointer data) {
-	(void)data;
+static void CALLBACK onCacheTimer(HWND window, const UINT message, const UINT_PTR id, const DWORD time) {
+	(void)window;
+	(void)message;
+	(void)time;
 
-	cacheTimeoutId = 0;
+	KillTimer(NULL, id); // it only needs to go off once
+	cacheTimerId = 0;
 	cache_run();
-
-	return G_SOURCE_REMOVE;
 }

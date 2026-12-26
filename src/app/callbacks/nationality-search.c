@@ -6,6 +6,7 @@
 #include "app/search-handler.h"
 #include "app/ui.h"
 #include "app/callbacks/filters.h"
+#include "app/helpers/text.h"
 #include "core/logger.h"
 #include "platform/platform.h"
 
@@ -42,6 +43,8 @@ void callbacks_onNationalityChange(GtkEditable *editable, const SearchDatalist *
 	const int64_t timeStart = platform_getMicroseconds();
 #endif
 
+	wchar_t query[TEXT_FOLD_LENGTH];
+	text_foldQuery(searchValue, query);
 	uint64_t indices[NATIONALITY_SEARCH_LIMIT];
 	uint64_t count = 0;
 	for (uint64_t i = 0; i < gameContext.nationCount && count < NATIONALITY_SEARCH_LIMIT; ++i) {
@@ -51,8 +54,8 @@ void callbacks_onNationalityChange(GtkEditable *editable, const SearchDatalist *
 		}
 
 		if (
-			g_str_match_string(searchValue, nation->name, TRUE)
-			|| g_str_match_string(searchValue, nation->code, TRUE)
+			text_matches(query, nation->name)
+			|| text_matches(query, nation->code)
 		) {
 			indices[count] = i;
 			++count;
