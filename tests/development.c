@@ -1,25 +1,25 @@
 // SPDX-FileCopyrightText: © 2026 Phil Armstead <philarmstead@mailbox.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "app/types.h"
 #include "app/helpers/development.h"
+#include "app/types.h"
 
 #include <math.h>
 #include <stdio.h>
 
 // Not assert(), which Release builds compile out
-#define CHECK(condition) \
-	do { \
-		if (!(condition)) { \
+#define CHECK(condition)                                      \
+	do {                                                        \
+		if (!(condition)) {                                       \
 			fprintf(stderr, "line %d: %s\n", __LINE__, #condition); \
-			++failures; \
-		} \
+			++failures;                                             \
+		}                                                         \
 	} while (0)
 
 GameContext gameContext;
 
 static Player makePlayer(const uint8_t age, const uint8_t ca, const uint8_t pa, const uint8_t tier) {
-	Player player = { .age = age, .ca = ca, .pa = pa, .abilityCapTier = tier, .contractType = 1, .uid = 3 };
+	Player player = {.age = age, .ca = ca, .pa = pa, .abilityCapTier = tier, .contractType = 1, .uid = 3};
 	player.attributes[ATTR_AMB] = 60;
 	player.attributes[ATTR_DET] = 60;
 	player.attributes[ATTR_PRO] = 60;
@@ -28,12 +28,12 @@ static Player makePlayer(const uint8_t age, const uint8_t ca, const uint8_t pa, 
 
 int main(void) {
 	int failures = 0;
-	Club club = { .trainingFacilities = 16 };
+	Club club = {.trainingFacilities = 16};
 	gameContext.clubs = &club;
 	gameContext.clubCount = 1;
 
 	// Caps
-	static const uint8_t ceilings[] = { 166, 116, 124, 141, 157, 166 };
+	static const uint8_t ceilings[] = {166, 116, 124, 141, 157, 166};
 	for (uint8_t tier = 0; tier <= 5; ++tier) {
 		const Player player = makePlayer(17, 60, 166, tier);
 		CHECK(getAbilityCeiling(&player) == ceilings[tier]);

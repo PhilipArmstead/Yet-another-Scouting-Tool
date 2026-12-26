@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "options.h"
+#include "app/helpers/formatter.h"
+#include "app/helpers/vector.h"
 #include "app/player.h"
 #include "app/types.h"
 #include "app/ui.h"
-#include "app/helpers/formatter.h"
-#include "app/helpers/vector.h"
 #include "core/logger.h"
 #include "platform/platform.h"
 #include "types/position-code-names.h"
@@ -76,8 +76,7 @@ static bool parseBool(const char *value, bool *out) {
 	if (
 		equalsIgnoreCase(value, "true") ||
 		equalsIgnoreCase(value, "yes") ||
-		equalsIgnoreCase(value, "1")
-	) {
+		equalsIgnoreCase(value, "1")) {
 		*out = true;
 		return true;
 	}
@@ -85,8 +84,7 @@ static bool parseBool(const char *value, bool *out) {
 	if (
 		equalsIgnoreCase(value, "false") ||
 		equalsIgnoreCase(value, "no") ||
-		equalsIgnoreCase(value, "0")
-	) {
+		equalsIgnoreCase(value, "0")) {
 		*out = false;
 		return true;
 	}
@@ -125,12 +123,11 @@ static void formationParser_finalise(FormationParser *parser) {
 	if (parser->current.name[0] == '\0') {
 		LOG_WARN("Skipping formation with no name");
 	} else if (!parser->positionsSeen || !parser->positionsValid ||
-		parser->positionCount != FORMATION_POSITION_COUNT) {
+						 parser->positionCount != FORMATION_POSITION_COUNT) {
 		LOG_WARN(
 			"Skipping formation '%s': expected %d valid positions",
 			parser->current.name,
-			FORMATION_POSITION_COUNT
-		);
+			FORMATION_POSITION_COUNT);
 	} else {
 		vector_push(options->formations, parser->current);
 	}
@@ -234,77 +231,73 @@ static void setDefaults(void) {
 		((Formation){
 			.name = "4-4-2",
 			.positions = {
-			POSITION_CODE_GK,
-			POSITION_CODE_DL,
-			POSITION_CODE_DC,
-			POSITION_CODE_DC,
-			POSITION_CODE_DR,
-			POSITION_CODE_ML,
-			POSITION_CODE_MC,
-			POSITION_CODE_MC,
-			POSITION_CODE_MR,
-			POSITION_CODE_ST,
-			POSITION_CODE_ST,
+				POSITION_CODE_GK,
+				POSITION_CODE_DL,
+				POSITION_CODE_DC,
+				POSITION_CODE_DC,
+				POSITION_CODE_DR,
+				POSITION_CODE_ML,
+				POSITION_CODE_MC,
+				POSITION_CODE_MC,
+				POSITION_CODE_MR,
+				POSITION_CODE_ST,
+				POSITION_CODE_ST,
 			},
-			})
-	);
+		}));
 	vector_push(
 		options->formations,
 		((Formation){
 			.name = "4-3-3",
 			.positions = {
-			POSITION_CODE_GK,
-			POSITION_CODE_DL,
-			POSITION_CODE_DC,
-			POSITION_CODE_DC,
-			POSITION_CODE_DR,
-			POSITION_CODE_MC,
-			POSITION_CODE_MC,
-			POSITION_CODE_MC,
-			POSITION_CODE_AML,
-			POSITION_CODE_AMR,
-			POSITION_CODE_ST,
+				POSITION_CODE_GK,
+				POSITION_CODE_DL,
+				POSITION_CODE_DC,
+				POSITION_CODE_DC,
+				POSITION_CODE_DR,
+				POSITION_CODE_MC,
+				POSITION_CODE_MC,
+				POSITION_CODE_MC,
+				POSITION_CODE_AML,
+				POSITION_CODE_AMR,
+				POSITION_CODE_ST,
 			},
-			})
-	);
+		}));
 	vector_push(
 		options->formations,
 		((Formation){
 			.name = "4-2-3-1",
 			.positions = {
-			POSITION_CODE_GK,
-			POSITION_CODE_DL,
-			POSITION_CODE_DC,
-			POSITION_CODE_DC,
-			POSITION_CODE_DR,
-			POSITION_CODE_DM,
-			POSITION_CODE_DM,
-			POSITION_CODE_AML,
-			POSITION_CODE_AMC,
-			POSITION_CODE_AMR,
-			POSITION_CODE_ST,
+				POSITION_CODE_GK,
+				POSITION_CODE_DL,
+				POSITION_CODE_DC,
+				POSITION_CODE_DC,
+				POSITION_CODE_DR,
+				POSITION_CODE_DM,
+				POSITION_CODE_DM,
+				POSITION_CODE_AML,
+				POSITION_CODE_AMC,
+				POSITION_CODE_AMR,
+				POSITION_CODE_ST,
 			},
-			})
-	);
+		}));
 	vector_push(
 		options->formations,
 		((Formation){
 			.name = "4-2-4 IF",
 			.positions = {
-			POSITION_CODE_GK,
-			POSITION_CODE_DL,
-			POSITION_CODE_DC,
-			POSITION_CODE_DC,
-			POSITION_CODE_DR,
-			POSITION_CODE_DM,
-			POSITION_CODE_DM,
-			POSITION_CODE_AML,
-			POSITION_CODE_AMR,
-			POSITION_CODE_ST,
-			POSITION_CODE_ST,
+				POSITION_CODE_GK,
+				POSITION_CODE_DL,
+				POSITION_CODE_DC,
+				POSITION_CODE_DC,
+				POSITION_CODE_DR,
+				POSITION_CODE_DM,
+				POSITION_CODE_DM,
+				POSITION_CODE_AML,
+				POSITION_CODE_AMR,
+				POSITION_CODE_ST,
+				POSITION_CODE_ST,
 			},
-			})
-	);
+		}));
 }
 
 // Writes the current in-memory defaults to a new options file so the user has one to edit.

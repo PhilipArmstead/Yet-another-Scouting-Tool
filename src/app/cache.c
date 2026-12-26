@@ -3,16 +3,16 @@
 
 #include "cache.h"
 #include "app/config.h"
+#include "app/helpers/formatter.h"
+#include "app/helpers/interest.h"
+#include "app/helpers/ratings.h"
 #include "app/injury-names.h"
 #include "app/manager.h"
 #include "app/maths.h"
 #include "app/mocks.h"
-#include "app/player.h"
 #include "app/player-table.h"
+#include "app/player.h"
 #include "app/search-handler.h"
-#include "app/helpers/formatter.h"
-#include "app/helpers/interest.h"
-#include "app/helpers/ratings.h"
 #include "core/logger.h"
 #include "platform/platform.h"
 
@@ -108,7 +108,7 @@ static unsigned __stdcall threadFunction(void *arg) {
 		cachePlayers(index - NON_PLAYERS_THREAD_COUNT);
 	}
 	// Posted on every exit path, so cacheInProgress is always cleared once the run is over.
-	platform_runOnMainThread(onWorkerComplete, (void*)(uintptr_t)generation);
+	platform_runOnMainThread(onWorkerComplete, (void *)(uintptr_t)generation);
 
 	return 0;
 }
@@ -254,15 +254,13 @@ static void cacheNations(const uint32_t generation) {
 			processContext.handle,
 			nameAddress + STRING_OFFSET_VALUE,
 			MAX_NATION_STRING_LENGTH,
-			(uint8_t*)nations[i].name
-		);
+			(uint8_t *)nations[i].name);
 		readFromMemory(processContext.handle, hexBytesToInt(nationBuffer, 8) + NATION_OFFSET_NAME_CODE, 8, bytes);
 		readFromMemory(
 			processContext.handle,
 			hexBytesToInt(bytes, 8) + STRING_OFFSET_VALUE,
 			4,
-			(uint8_t*)nations[i].code
-		);
+			(uint8_t *)nations[i].code);
 		// Both unique IDs are small enough for a byte
 		const uint64_t nationAddress = hexBytesToInt(nationBuffer, 8);
 		const uint64_t continentAddress = manager_readPointer(nationAddress + NATION_OFFSET_CONTINENT);
@@ -299,8 +297,7 @@ static void cacheNations(const uint32_t generation) {
 	LOG_DEBUG(
 		"Cached %" PRIu64 " nations in %" PRId64 " microseconds",
 		nationCount,
-		platform_getMicroseconds() - timeStart
-	);
+		platform_getMicroseconds() - timeStart);
 }
 
 static void cacheClubs(const uint32_t generation) {
@@ -345,11 +342,10 @@ static void cacheClubs(const uint32_t generation) {
 		readFromMemory(processContext.handle, clubAddress + CLUB_OFFSET_NAME, 8, bytes);
 		uint64_t namePointer = (uint32_t)hexBytesToInt(bytes, 8);
 		if (!namePointer || !readFromMemory(
-			processContext.handle,
-			hexBytesToInt(bytes, 8) + STRING_OFFSET_VALUE,
-			CLUB_LONG_NAME_LENGTH,
-			(uint8_t*)clubs[i].name
-		)) {
+													processContext.handle,
+													hexBytesToInt(bytes, 8) + STRING_OFFSET_VALUE,
+													CLUB_LONG_NAME_LENGTH,
+													(uint8_t *)clubs[i].name)) {
 			clubs[i].name[0] = '\0';
 			missed++;
 			continue;
@@ -361,8 +357,7 @@ static void cacheClubs(const uint32_t generation) {
 			processContext.handle,
 			hexBytesToInt(bytes, 8) + STRING_OFFSET_VALUE,
 			CLUB_SHORT_NAME_LENGTH,
-			(uint8_t*)clubs[i].shortName
-		);
+			(uint8_t *)clubs[i].shortName);
 
 		// shortcut: ignores facilities shared by an affiliate, read the affiliate list if feeder clubs matter
 		readFromMemory(processContext.handle, clubAddress + CLUB_OFFSET_FACILITIES, 8, bytes);
@@ -372,8 +367,7 @@ static void cacheClubs(const uint32_t generation) {
 				processContext.handle,
 				facilitiesAddress + FACILITIES_OFFSET_TRAINING,
 				1,
-				&clubs[i].trainingFacilities
-			);
+				&clubs[i].trainingFacilities);
 			readFromMemory(processContext.handle, facilitiesAddress + FACILITIES_OFFSET_SQUAD_STRENGTH, 4, bytes);
 			clubs[i].squadStrength = (int32_t)hexBytesToInt(bytes, 4);
 		}
@@ -389,8 +383,7 @@ static void cacheClubs(const uint32_t generation) {
 					processContext.handle,
 					nationalTeamsAddress + NATIONAL_TEAMS_OFFSET_TIER,
 					1,
-					&clubs[i].nationTier
-				);
+					&clubs[i].nationTier);
 			}
 		}
 
@@ -454,8 +447,7 @@ static void cacheClubs(const uint32_t generation) {
 	LOG_DEBUG(
 		"Cached %" PRIu64 " clubs in %" PRId64 " microseconds",
 		cachedClubCount,
-		platform_getMicroseconds() - timeStart
-	);
+		platform_getMicroseconds() - timeStart);
 }
 
 static void cachePlayers(const uint8_t workerIndex) {
@@ -501,13 +493,13 @@ static void cachePlayers(const uint8_t workerIndex) {
 	const uint64_t end = stagingPlayerCount * (workerIndex + 1) / PLAYERS_THREAD_COUNT;
 	for (uint64_t i = start; i < end; i++) {
 #ifdef DEBUG
-	++cached;
+		++cached;
 #endif
-	if (i % 3 == 0) {
-		memcpy(&stagingPlayers[i], &playerGk, sizeof(Player));
-	} else {
-		memcpy(&stagingPlayers[i], i & 1 ? &playerVini : &playerJeff, sizeof(Player));
-	}
+		if (i % 3 == 0) {
+			memcpy(&stagingPlayers[i], &playerGk, sizeof(Player));
+		} else {
+			memcpy(&stagingPlayers[i], i & 1 ? &playerVini : &playerJeff, sizeof(Player));
+		}
 	}
 #endif
 
@@ -551,7 +543,7 @@ void cache_run(void) {
 	completedThreads = 0;
 	atomic_store(&cacheInProgress, true);
 	for (uint8_t i = 0; i < THREAD_COUNT; i++) {
-		void *arg = (void*)((uintptr_t)cacheGeneration << 32 | i);
+		void *arg = (void *)((uintptr_t)cacheGeneration << 32 | i);
 		if (threads[i] != NULL) {
 			CloseHandle(threads[i]); // the previous run's, which has finished
 		}

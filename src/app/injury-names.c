@@ -89,7 +89,7 @@ void injuryNames_destroy(void) {
 	AcquireSRWLockExclusive(&lock);
 
 	for (int i = 1; i < count; ++i) {
-		free((void*)names[i]);
+		free((void *)names[i]);
 		names[i] = NULL;
 	}
 	memset(slots, 0, sizeof(slots));

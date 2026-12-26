@@ -14,8 +14,8 @@
 extern GameContext gameContext;
 
 static int compareUids(const void *a, const void *b) {
-	const uint32_t x = *(const uint32_t*)a;
-	const uint32_t y = *(const uint32_t*)b;
+	const uint32_t x = *(const uint32_t *)a;
+	const uint32_t y = *(const uint32_t *)b;
 	return (x > y) - (x < y);
 }
 
@@ -38,8 +38,7 @@ void search_findPlayers(void) {
 
 		if (
 			options.filterMask & FILTER_HAS_SHORTLIST &&
-			bsearch(&player->uid, shortlistUids, shortlistCount, sizeof(*shortlistUids), compareUids) == NULL
-		) {
+			bsearch(&player->uid, shortlistUids, shortlistCount, sizeof(*shortlistUids), compareUids) == NULL) {
 			continue;
 		}
 
@@ -47,22 +46,19 @@ void search_findPlayers(void) {
 			(options.filterMask & FILTER_HAS_MIN_CA && player->ca < options.minCA) ||
 			(options.filterMask & FILTER_HAS_MAX_CA && player->ca > options.maxCA) ||
 			(options.filterMask & FILTER_HAS_MIN_PA && player->pa < options.minPA) ||
-			(options.filterMask & FILTER_HAS_MAX_PA && player->pa > options.maxPA)
-		) {
+			(options.filterMask & FILTER_HAS_MAX_PA && player->pa > options.maxPA)) {
 			continue;
 		}
 
 		if (
 			(options.filterMask & FILTER_HAS_MIN_AGE && player->age < options.minAge) ||
-			(options.filterMask & FILTER_HAS_MAX_AGE && player->age > options.maxAge)
-		) {
+			(options.filterMask & FILTER_HAS_MAX_AGE && player->age > options.maxAge)) {
 			continue;
 		}
 
 		if (
 			(options.filterMask & FILTER_HAS_MIN_VALUE && player->guideValue < options.minValue) ||
-			(options.filterMask & FILTER_HAS_MAX_VALUE && player->guideValue > options.maxValue)
-		) {
+			(options.filterMask & FILTER_HAS_MAX_VALUE && player->guideValue > options.maxValue)) {
 			continue;
 		}
 
@@ -76,8 +72,7 @@ void search_findPlayers(void) {
 			player->nationality[0] != options.nationalityIndex &&
 			player->nationality[1] != options.nationalityIndex &&
 			player->nationality[2] != options.nationalityIndex &&
-			player->nationality[3] != options.nationalityIndex
-		) {
+			player->nationality[3] != options.nationalityIndex) {
 			continue;
 		}
 
@@ -85,34 +80,33 @@ void search_findPlayers(void) {
 			bool hasPosition = false;
 			if (
 				(options.positions & POSITION_MASK_GK && player->positions[POSITION_CODE_GK] >=
-					MINIMUM_POSITIONAL_PROFICIENCY) ||
+																									 MINIMUM_POSITIONAL_PROFICIENCY) ||
 				(options.positions & POSITION_MASK_DL && player->positions[POSITION_CODE_DL] >=
-					MINIMUM_POSITIONAL_PROFICIENCY) ||
+																									 MINIMUM_POSITIONAL_PROFICIENCY) ||
 				(options.positions & POSITION_MASK_DC && player->positions[POSITION_CODE_DC] >=
-					MINIMUM_POSITIONAL_PROFICIENCY) ||
+																									 MINIMUM_POSITIONAL_PROFICIENCY) ||
 				(options.positions & POSITION_MASK_DR && player->positions[POSITION_CODE_DR] >=
-					MINIMUM_POSITIONAL_PROFICIENCY) ||
+																									 MINIMUM_POSITIONAL_PROFICIENCY) ||
 				(options.positions & POSITION_MASK_WBL && player->positions[POSITION_CODE_WBL] >=
-					MINIMUM_POSITIONAL_PROFICIENCY) ||
+																										MINIMUM_POSITIONAL_PROFICIENCY) ||
 				(options.positions & POSITION_MASK_DM && player->positions[POSITION_CODE_DM] >=
-					MINIMUM_POSITIONAL_PROFICIENCY) ||
+																									 MINIMUM_POSITIONAL_PROFICIENCY) ||
 				(options.positions & POSITION_MASK_WBR && player->positions[POSITION_CODE_WBR] >=
-					MINIMUM_POSITIONAL_PROFICIENCY) ||
+																										MINIMUM_POSITIONAL_PROFICIENCY) ||
 				(options.positions & POSITION_MASK_ML && player->positions[POSITION_CODE_ML] >=
-					MINIMUM_POSITIONAL_PROFICIENCY) ||
+																									 MINIMUM_POSITIONAL_PROFICIENCY) ||
 				(options.positions & POSITION_MASK_MC && player->positions[POSITION_CODE_MC] >=
-					MINIMUM_POSITIONAL_PROFICIENCY) ||
+																									 MINIMUM_POSITIONAL_PROFICIENCY) ||
 				(options.positions & POSITION_MASK_MR && player->positions[POSITION_CODE_MR] >=
-					MINIMUM_POSITIONAL_PROFICIENCY) ||
+																									 MINIMUM_POSITIONAL_PROFICIENCY) ||
 				(options.positions & POSITION_MASK_AML && player->positions[POSITION_CODE_AML] >=
-					MINIMUM_POSITIONAL_PROFICIENCY) ||
+																										MINIMUM_POSITIONAL_PROFICIENCY) ||
 				(options.positions & POSITION_MASK_AMC && player->positions[POSITION_CODE_AMC] >=
-					MINIMUM_POSITIONAL_PROFICIENCY) ||
+																										MINIMUM_POSITIONAL_PROFICIENCY) ||
 				(options.positions & POSITION_MASK_AMR && player->positions[POSITION_CODE_AMR] >=
-					MINIMUM_POSITIONAL_PROFICIENCY) ||
+																										MINIMUM_POSITIONAL_PROFICIENCY) ||
 				(options.positions & POSITION_MASK_ST && player->positions[POSITION_CODE_ST] >=
-					MINIMUM_POSITIONAL_PROFICIENCY)
-			) {
+																									 MINIMUM_POSITIONAL_PROFICIENCY)) {
 				hasPosition = true;
 			}
 
@@ -123,17 +117,13 @@ void search_findPlayers(void) {
 
 		if (
 			(options.filterMask & FILTER_HAS_MIN_RATING && player->ratings[0].value < options.minRating) ||
-			(options.filterMask & FILTER_HAS_MAX_RATING && (
-				player->ratings[0].value > options.maxRating || player->ratings[0].value == CANNOT_PLAY_ROLE
-			))
-		) {
+			(options.filterMask & FILTER_HAS_MAX_RATING && (player->ratings[0].value > options.maxRating || player->ratings[0].value == CANNOT_PLAY_ROLE))) {
 			continue;
 		}
 
 		if (
 			options.filterMask & FILTER_HAS_MIN_INTEREST &&
-			interest_getLevel(player, options.isLoan) < options.minInterest
-		) {
+			interest_getLevel(player, options.isLoan) < options.minInterest) {
 			continue;
 		}
 #endif
@@ -149,6 +139,5 @@ void search_findPlayers(void) {
 	LOG_DEBUG(
 		"Found %zu players in %" PRId64 " microseconds",
 		vector_length(playerIds),
-		platform_getMicroseconds() - timeStart
-	);
+		platform_getMicroseconds() - timeStart);
 }

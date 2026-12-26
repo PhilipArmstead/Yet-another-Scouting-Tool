@@ -26,9 +26,7 @@ uint64_t nationalitySearch_find(const char *searchValue, uint64_t indices[NATION
 		}
 
 		if (
-			text_matches(query, nation->name)
-			|| text_matches(query, nation->code)
-		) {
+			text_matches(query, nation->name) || text_matches(query, nation->code)) {
 			indices[count] = i;
 			++count;
 		}

@@ -3,12 +3,12 @@
 
 #include "player.h"
 #include "app/constants.h"
-#include "app/injury-names.h"
-#include "app/maths.h"
-#include "app/mocks.h"
 #include "app/helpers/game.h"
 #include "app/helpers/ratings.h"
 #include "app/helpers/vector.h"
+#include "app/injury-names.h"
+#include "app/maths.h"
+#include "app/mocks.h"
 #include "core/logger.h"
 #include "platform/platform.h"
 
@@ -44,8 +44,7 @@ uint64_t getCurrentPersonUniqueId(const ProcessContext *processContext) {
 		handle,
 		hexBytesToInt(bytes, 8) + CURRENT_SCREEN_PERSON_ID_PTR_BASE_OFFSET_2 + PERSON_OFFSET_UNIQUE_ID,
 		8,
-		bytes
-	);
+		bytes);
 	return hexBytesToInt(bytes, 8);
 #else
 	const Player player = PLAYER_BY_ID;
@@ -67,16 +66,16 @@ Player getPlayerById(const ProcessContext *processContext, const uint64_t unique
 
 static uint64_t getPlayerAddressFromPersonAddress(void *handle, const uint64_t personAddress) {
 	const int64_t offset = isPersonAlsoStaff(handle, personAddress)
-		? STAFF_OFFSET_FROM_PERSON
-		: PLAYER_OFFSET_FROM_PERSON;
+													 ? STAFF_OFFSET_FROM_PERSON
+													 : PLAYER_OFFSET_FROM_PERSON;
 
 	return personAddress + (uint64_t)offset;
 }
 
 uint64_t getPersonAddressFromPlayerAddress(void *handle, const uint64_t playerAddress) {
 	const int64_t offset = isPlayerAlsoStaff(handle, playerAddress)
-		? STAFF_OFFSET_FROM_PERSON
-		: PLAYER_OFFSET_FROM_PERSON;
+													 ? STAFF_OFFSET_FROM_PERSON
+													 : PLAYER_OFFSET_FROM_PERSON;
 
 	return playerAddress - (uint64_t)offset;
 }
@@ -85,8 +84,7 @@ Player getPlayer(
 	void *handle,
 	const bool skipIsValidCheck,
 	const uint64_t personAddress,
-	uint64_t playerAddress
-) {
+	uint64_t playerAddress) {
 #ifndef PLAYER_BY_ID
 	if (!skipIsValidCheck && !isPlayerValid(handle, personAddress)) {
 		return (Player){0};
@@ -118,15 +116,13 @@ Player getPlayer(
 		.playerAddress = playerAddress,
 		.dateOfBirth = {
 			.days = (uint16_t)hexBytesToInt(bytes, 2),
-			.year = (uint16_t)hexBytesToInt(bytes + 2, 2)
-		},
+			.year = (uint16_t)hexBytesToInt(bytes + 2, 2)},
 		.ca = ability[ABILITY_CA],
 		.pa = ability[ABILITY_PA],
 		.rid = rid,
 		.uid = uid,
 		.rowId = rowId,
-		.nationality = {0xFF, 0xFF, 0xFF, 0xFF}
-	};
+		.nationality = {0xFF, 0xFF, 0xFF, 0xFF}};
 	player.age = player_getAge(player.dateOfBirth);
 	getPersonForename(handle, personAddress, player.forename);
 	getPersonSurname(handle, personAddress, player.surname);
@@ -168,7 +164,7 @@ Player getPlayer(
 			readFromMemory(handle, injuryNameAddress, 4, bytes);
 			const uint8_t length = (uint8_t)hexBytesToInt(bytes, 4);
 			char name[256];
-			readFromMemory(handle, injuryNameAddress + 0x04, length, (uint8_t*)name);
+			readFromMemory(handle, injuryNameAddress + 0x04, length, (uint8_t *)name);
 			player.injury.nameIndex = injuryNames_intern(name, length);
 		}
 	}
@@ -177,8 +173,7 @@ Player getPlayer(
 		handle,
 		personAddress + PERSON_OFFSET_PERSONALITY,
 		PERSONALITY_COUNT,
-		player.attributes + TRUE_ATTRIBUTE_COUNT
-	);
+		player.attributes + TRUE_ATTRIBUTE_COUNT);
 	readFromMemory(handle, playerAddress + PLAYER_OFFSET_ATTRIBUTES, TRUE_ATTRIBUTE_COUNT, player.attributes);
 	readFromMemory(handle, playerAddress + PLAYER_OFFSET_POSITIONS, 15, player.positions);
 
@@ -279,10 +274,10 @@ Player getPlayer(
 
 	// Extra
 	player.canDevelopQuickly = player.age <= 23 &&
-		player.attributes[ATTR_INJ] < 70 &&
-		player.attributes[ATTR_AMB] > 10 &&
-		player.attributes[ATTR_PRO] > 10 &&
-		player.attributes[ATTR_DET] > 50;
+														 player.attributes[ATTR_INJ] < 70 &&
+														 player.attributes[ATTR_AMB] > 10 &&
+														 player.attributes[ATTR_PRO] > 10 &&
+														 player.attributes[ATTR_DET] > 50;
 	if (player.age >= 15 && player.age <= 19) {
 		player.isHotProspect = player.ca >= 80 + 5 * (player.age - 15);
 	} else if (player.age <= 23) {
@@ -314,8 +309,7 @@ static float readForm(void *handle, const uint64_t playerAddress) {
 	const ManagedClub *managedClub = &gameContext.managedClub;
 	if (
 		!matches || managedClub->averageRating <= 0 ||
-		!readFromMemory(handle, matches + RECENT_MATCHES_OFFSET_RATINGS, sizeof(bytes), bytes)
-	) {
+		!readFromMemory(handle, matches + RECENT_MATCHES_OFFSET_RATINGS, sizeof(bytes), bytes)) {
 		return 0;
 	}
 
@@ -374,8 +368,7 @@ static bool isAlreadyThere(
 	void *handle,
 	const uint64_t contractAddress,
 	const CareerPlanTarget kind,
-	const uint64_t target
-) {
+	const uint64_t target) {
 	uint8_t bytes[8];
 	if (!contractAddress || kind == CAREER_PLAN_CLUB) {
 		return false;
@@ -399,8 +392,7 @@ static void readCareerPlans(
 	void *handle,
 	const uint64_t personAddress,
 	const uint64_t contractAddress,
-	Player *player
-) {
+	Player *player) {
 	const ManagedClub *managedClub = &gameContext.managedClub;
 	uint8_t bytes[16];
 	readFromMemory(handle, personAddress + PERSON_OFFSET_CAREER_PLANS, 8, bytes);
@@ -416,27 +408,38 @@ static void readCareerPlans(
 	for (; next < end; next += 8) {
 		uint8_t plan[CAREER_PLAN_SIZE];
 		if (!readFromMemory(handle, next, 8, bytes) || !readFromMemory(
-			handle,
-			hexBytesToInt(bytes, 8),
-			sizeof(plan),
-			plan
-		)) {
+																										 handle,
+																										 hexBytesToInt(bytes, 8),
+																										 sizeof(plan),
+																										 plan)) {
 			return;
 		}
 
 		CareerPlanTarget kind;
 		int32_t score;
 		switch (plan[CAREER_PLAN_OFFSET_TYPE]) {
-			case 3: kind = CAREER_PLAN_CLUB; score = 30000; break;
-			case 25: kind = CAREER_PLAN_COMPETITION; score = 15000; break;
-			case 10: kind = CAREER_PLAN_NATION; score = 7500; break;
-			case 5: kind = CAREER_PLAN_CONTINENT; score = 3750; break;
+			case 3:
+				kind = CAREER_PLAN_CLUB;
+				score = 30000;
+				break;
+			case 25:
+				kind = CAREER_PLAN_COMPETITION;
+				score = 15000;
+				break;
+			case 10:
+				kind = CAREER_PLAN_NATION;
+				score = 7500;
+				break;
+			case 5:
+				kind = CAREER_PLAN_CONTINENT;
+				score = 3750;
+				break;
 			default: continue;
 		}
 		const uint64_t target = managedClub->targets[kind].address;
 		const bool isMatch = plan[CAREER_PLAN_OFFSET_TARGET_KIND] == 2
-			? hexBytesToInt(plan + CAREER_PLAN_OFFSET_TARGET, 8) == target
-			: (uint32_t)hexBytesToInt(plan + CAREER_PLAN_OFFSET_TARGET, 4) == managedClub->targets[kind].uid;
+													 ? hexBytesToInt(plan + CAREER_PLAN_OFFSET_TARGET, 8) == target
+													 : (uint32_t)hexBytesToInt(plan + CAREER_PLAN_OFFSET_TARGET, 4) == managedClub->targets[kind].uid;
 		if (!target || !isMatch) {
 			continue;
 		}
@@ -447,8 +450,7 @@ static void readCareerPlans(
 		if (
 			isScored || plan[CAREER_PLAN_OFFSET_WHEN] != 1 ||
 			(verdict != 1 && verdict != 2 && verdict != 7) ||
-			isAlreadyThere(handle, contractAddress, kind, target)
-		) {
+			isAlreadyThere(handle, contractAddress, kind, target)) {
 			continue;
 		}
 		player->careerPlanScore = verdict == 1 ? score : -120000;
@@ -511,7 +513,7 @@ static inline void getPersonName(void *handle, uint8_t pointer[8], char str[PERS
 	}
 	readFromMemory(handle, a, 8, pointer);
 	a = hexBytesToInt(pointer, 8);
-	readFromMemory(handle, a + 4, PERSON_COMMON_NAME_LENGTH, (uint8_t*)str);
+	readFromMemory(handle, a + 4, PERSON_COMMON_NAME_LENGTH, (uint8_t *)str);
 }
 
 static inline void getPersonForename(void *handle, const uint64_t attributeBase, char str[PERSON_COMMON_NAME_LENGTH]) {
@@ -529,8 +531,7 @@ static inline void getPersonSurname(void *handle, const uint64_t attributeBase, 
 static inline void getPersonCommonName(
 	void *handle,
 	const uint64_t attributeBase,
-	char str[PERSON_COMMON_NAME_LENGTH]
-) {
+	char str[PERSON_COMMON_NAME_LENGTH]) {
 	uint8_t pointer[8];
 	readFromMemory(handle, attributeBase + PERSON_OFFSET_COMMON_NAME, sizeof(pointer), pointer);
 	getPersonName(handle, pointer, str);
@@ -568,8 +569,7 @@ static uint64_t getPersonAddressFromUid(const ProcessContext *processContext, co
 		processContext->handle,
 		processContext->moduleBaseAddress + PLAYER_LIST_PTR_BASE,
 		8,
-		bytes
-	);
+		bytes);
 	const uint64_t allPlayers = hexBytesToInt(bytes, 8);
 
 	for (uint32_t i = 0; i < playerCount; ++i) {

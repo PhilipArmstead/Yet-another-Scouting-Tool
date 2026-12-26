@@ -1,22 +1,22 @@
 // SPDX-FileCopyrightText: © 2026 Phil Armstead <philarmstead@mailbox.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "app/types.h"
 #include "app/helpers/interest.h"
 #include "app/helpers/vector.h"
+#include "app/types.h"
 
 #include <stdio.h>
 
 GameContext gameContext;
 
 // Not assert(), which Release builds compile out
-#define CHECK_SCORE(actual, expected) \
-	do { \
-		const int32_t score = (actual); \
-		if (score != (expected)) { \
+#define CHECK_SCORE(actual, expected)                                                       \
+	do {                                                                                      \
+		const int32_t score = (actual);                                                         \
+		if (score != (expected)) {                                                              \
 			fprintf(stderr, "line %d: %s is %d, not %d\n", __LINE__, #actual, score, (expected)); \
-			++failures; \
-		} \
+			++failures;                                                                           \
+		}                                                                                       \
 	} while (0)
 
 static const Date today = {.days = 100, .year = 2027};
@@ -63,8 +63,7 @@ static int32_t getScore(
 	const Club *from,
 	const Club *to,
 	const ManagedClub *managedClub,
-	const bool isLoan
-) {
+	const bool isLoan) {
 	const Nation england = {.continentId = 3, .regionId = 14};
 	const Offer offer = {
 		.player = player,
@@ -145,7 +144,8 @@ int main(void) {
 	Club parent = derby;
 	similar.playingStyle = parent.playingStyle = 1;
 	CHECK_SCORE(getScore(&player, &parent, &similar, &managedClub, true) -
-		getScore(&player, &derby, &blackburn, &managedClub, true), 2 * 1000);
+								getScore(&player, &derby, &blackburn, &managedClub, true),
+							2 * 1000);
 	player.age = 27;
 
 	// Title race: twice his reputation for each level down, but not from two divisions away

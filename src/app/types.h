@@ -8,8 +8,8 @@
 
 #include "types/entities.h"
 #include "types/logger.h"
-#include "types/position.h"
 #include "types/options.h"
+#include "types/position.h"
 #include "types/process.h"
 #include "types/search.h"
 #include "types/shared-pointer.h"
@@ -67,7 +67,7 @@ typedef struct {
 	uint8_t maxPA;
 	uint8_t nationalityIndex;
 	uint8_t minInterest; // an InterestLevel
-	bool isLoan; // whether interest means in a loan or a transfer
+	bool isLoan;				 // whether interest means in a loan or a transfer
 } FilterOptions;
 
 typedef enum {

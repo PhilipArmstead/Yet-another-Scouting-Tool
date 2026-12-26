@@ -31,7 +31,7 @@ static uint8_t getTrainingFacilities(const Player *player) {
  */
 uint8_t getAbilityCeiling(const Player *player) {
 	// Indexed by tier; 0 hasn't been rolled yet and 5 has no cap
-	static const float tierCaps[] = { 1.f, 0.7f, 0.75f, 0.85f, 0.95f, 1.f };
+	static const float tierCaps[] = {1.f, 0.7f, 0.75f, 0.85f, 0.95f, 1.f};
 	const int ambition = player->attributes[ATTR_AMB] / 5;
 	const int professionalism = player->attributes[ATTR_PRO] / 5;
 
@@ -85,7 +85,8 @@ static int getReputationCeiling(const Player *player) {
 	// Part-time, amateur and non-contract players are held lower still
 	if (player->contractType != CONTRACT_FULL_TIME && player->contractType != CONTRACT_YOUTH) {
 		const int professionalism = player->attributes[ATTR_PRO] / 5;
-		const int allowance = professionalism >= 15 ? 50 : professionalism >= 8 ? 30 : 15;
+		const int allowance = professionalism >= 15 ? 50 : professionalism >= 8 ? 30
+																																						: 15;
 		const int half = ceiling / 2;
 		ceiling = half + (half < allowance ? half : allowance);
 	}
@@ -123,15 +124,8 @@ float getPotentialChance(const Player *player) {
 	const float playingTime = (float)(isGoalkeeper(player) && player->playingTime < 20 ? 20 : player->playingTime) / 100.f;
 	const float playingTimeShare = fminf(fmaxf((age - (float)lateYears - 18.f) / 3.f, 0.f), 1.f);
 
-	const float score = -2.4249f
-		- 0.4838f * sqrtf(needed)
-		- 0.5242f * sqrtf(shortfall)
-		+ 0.9700f * logf(yearsLeft)
-		+ 0.1784f * fmaxf(20.f + (float)lateYears - age, 0.f)
-		+ 0.6746f * playingTimeShare * playingTime
-		// A capped player is aiming below his PA, and the game sometimes lifts the cap for a month
-		+ 0.0370f * (float)(player->pa > ceiling ? player->pa - ceiling : 0)
-		+ 0.0421f * (float)getTrainingFacilities(player)
-		+ 0.1317f * (float)(player->attributes[ATTR_PRO] / 5);
+	const float score = -2.4249f - 0.4838f * sqrtf(needed) - 0.5242f * sqrtf(shortfall) + 0.9700f * logf(yearsLeft) + 0.1784f * fmaxf(20.f + (float)lateYears - age, 0.f) + 0.6746f * playingTimeShare * playingTime
+											// A capped player is aiming below his PA, and the game sometimes lifts the cap for a month
+											+ 0.0370f * (float)(player->pa > ceiling ? player->pa - ceiling : 0) + 0.0421f * (float)getTrainingFacilities(player) + 0.1317f * (float)(player->attributes[ATTR_PRO] / 5);
 	return 0.5f * erfcf(-score / 1.41421356f);
 }

@@ -53,8 +53,7 @@ void game_getVersion(const ProcessContext *context, char *versionBuffer, const u
 		handle,
 		hexBytesToInt(bytes, 4) + GAME_VERSION_PTR_OFFSET_2,
 		bufferSize - 1,
-		(uint8_t*)versionBuffer
-	);
+		(uint8_t *)versionBuffer);
 	versionBuffer[bufferSize - 1] = '\0';
 #else
 	strncpy(versionBuffer, "24.4.2+2081827 (m.e v24.2.0.0)", bufferSize - 1);

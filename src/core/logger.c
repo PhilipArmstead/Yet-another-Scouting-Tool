@@ -40,9 +40,9 @@ void logger_flush(void) {
 	}
 }
 
-#define PREFIX_SIZE 9  // "[FATAL]: " is the longest prefix
+#define PREFIX_SIZE 9 // "[FATAL]: " is the longest prefix
 #define MAX_LOG_SIZE 4096
-#define MAX_MESSAGE_SIZE (MAX_LOG_SIZE - PREFIX_SIZE - 2)  // -2 for \n and null terminator
+#define MAX_MESSAGE_SIZE (MAX_LOG_SIZE - PREFIX_SIZE - 2) // -2 for \n and null terminator
 
 void logger_output(LogLevel level, const char *message, ...) {
 	const char *levelStrings[LogLevelCount] = {
@@ -50,8 +50,7 @@ void logger_output(LogLevel level, const char *message, ...) {
 		"[ERROR]: ",
 		"[WARN]:  ",
 		"[INFO]:  ",
-		"[DEBUG]: "
-	};
+		"[DEBUG]: "};
 
 	if (level < 0 || level >= LogLevelCount) {
 		// Invalid log level, default to info

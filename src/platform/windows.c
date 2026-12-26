@@ -163,10 +163,9 @@ static LRESULT CALLBACK handleMainThreadMessage(
 	HWND window,
 	const UINT message,
 	const WPARAM wParam,
-	const LPARAM lParam
-) {
+	const LPARAM lParam) {
 	if (message == WM_RUN_CALLBACK) {
-		((MainThreadCallback)wParam)((void*)lParam);
+		((MainThreadCallback)wParam)((void *)lParam);
 		return 0;
 	}
 	return DefWindowProcW(window, message, wParam, lParam);
@@ -191,8 +190,7 @@ bool platform_initMainThread(void) {
 		HWND_MESSAGE,
 		NULL,
 		windowClass.hInstance,
-		NULL
-	);
+		NULL);
 	if (mainThreadWindow == NULL) {
 		LOG_ERROR("Could not create the main thread's message window (%lu)", GetLastError());
 		return false;

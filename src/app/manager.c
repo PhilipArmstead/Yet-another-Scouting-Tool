@@ -4,10 +4,10 @@
 #include "manager.h"
 #include "app/constants.h"
 #include "app/entities.h"
-#include "app/maths.h"
-#include "app/mocks.h"
 #include "app/helpers/game.h"
 #include "app/helpers/vector.h"
+#include "app/maths.h"
+#include "app/mocks.h"
 #include "core/logger.h"
 #include "platform/platform.h"
 
@@ -217,8 +217,7 @@ void manager_readClub(ManagedClub *managedClub) {
 			}
 		} else if (
 			(type == CLUB_RELATIONSHIP_LIKES_PERSON && value <= -50) ||
-			(type == CLUB_RELATIONSHIP_DISLIKES_PERSON && value >= 50)
-		) {
+			(type == CLUB_RELATIONSHIP_DISLIKES_PERSON && value >= 50)) {
 			vector_push(managedClub->dislikedPeople, target);
 		}
 	}

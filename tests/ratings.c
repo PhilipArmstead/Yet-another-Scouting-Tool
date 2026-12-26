@@ -1,19 +1,19 @@
 // SPDX-FileCopyrightText: © 2026 Phil Armstead <philarmstead@mailbox.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "app/types.h"
 #include "app/helpers/ratings.h"
+#include "app/types.h"
 
 #include <stdio.h>
 #include <string.h>
 
 // Not assert(), which Release builds compile out
-#define CHECK(condition) \
-	do { \
-		if (!(condition)) { \
+#define CHECK(condition)                                      \
+	do {                                                        \
+		if (!(condition)) {                                       \
 			fprintf(stderr, "line %d: %s\n", __LINE__, #condition); \
-			++failures; \
-		} \
+			++failures;                                             \
+		}                                                         \
 	} while (0)
 
 int main(void) {

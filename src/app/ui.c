@@ -4,8 +4,8 @@
 #include "ui.h"
 #include "app/cache.h"
 #include "app/config.h"
-#include "app/search-handler.h"
 #include "app/helpers/vector.h"
+#include "app/search-handler.h"
 
 
 extern GameContext gameContext;

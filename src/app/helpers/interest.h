@@ -23,7 +23,7 @@ typedef enum InterestLevel {
 typedef struct {
 	const Player *player;
 	const Nation *nation; // the player's
-	const Club *from; // his last club if he's unemployed; may be NULL
+	const Club *from;			// his last club if he's unemployed; may be NULL
 	const Nation *fromNation;
 	const Club *to;
 	const Nation *toNation;

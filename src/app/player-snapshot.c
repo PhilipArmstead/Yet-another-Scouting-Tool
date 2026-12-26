@@ -88,7 +88,7 @@ bool playerLookup_build(PlayerLookup *out) {
 		size <<= 1;
 	}
 
-	const Player **slots = calloc(size, sizeof(const Player*));
+	const Player **slots = calloc(size, sizeof(const Player *));
 	if (slots == NULL) {
 		LOG_ERROR("Failed to allocate a player lookup of %llu slots", (unsigned long long)size);
 		return false;

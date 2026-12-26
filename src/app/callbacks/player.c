@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "player.h"
-#include "app/player.h"
-#include "app/mocks.h"
-#include "app/ui.h"
 #include "app/helpers/ratings.h"
+#include "app/mocks.h"
+#include "app/player.h"
+#include "app/ui.h"
 #include "core/logger.h"
 
 
@@ -50,8 +50,7 @@ static void showPlayerById(const uint64_t uniqueId) {
 		player.forename,
 		player.surname,
 		player.personAddress,
-		player.playerAddress
-	);
+		player.playerAddress);
 
 	ui_createPlayerInfoWindow(&player);
 }

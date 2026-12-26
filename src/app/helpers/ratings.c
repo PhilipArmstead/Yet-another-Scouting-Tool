@@ -25,204 +25,204 @@ typedef struct {
 #define ATTACKING_MIDFIELDER_PACE_ACCELERATION 0.000091048f
 
 static const RoleWeight advancedForwardWeights[] = {
-	{ 0.02325f, ATTR_ACC },
-	{ 0.01721f, ATTR_PAC },
-	{ 0.00716f, ATTR_STR },
-	{ 0.00570f, ATTR_FIN },
-	{ 0.00534f, ATTR_WOR },
-	{ 0.00485f, ATTR_BAL },
-	{ 0.00438f, ATTR_HEA },
-	{ 0.00405f, ATTR_FIR },
-	{ 0.00382f, ATTR_ANT },
-	{ 0.00333f, ATTR_CNT },
-	{ 0.00323f, ATTR_AGI },
-	{ 0.00319f, ATTR_CON },
-	{ 0.00268f, ATTR_DET },
-	{ 0.00260f, ATTR_DRI },
-	{ 0.00248f, ATTR_STA },
-	{ 0.00208f, ATTR_TEC },
-	{ 0.00203f, ATTR_CRO },
-	{ 0.00189f, ATTR_POS },
-	{ 0.00177f, ATTR_FLA },
-	{ 0.00148f, ATTR_BRA },
-	{ 0.00119f, ATTR_TCK },
-	{ 0.00113f, ATTR_AGG },
-	{ 0.00110f, ATTR_CMP },
-	{ 0.00087f, ATTR_VIS },
-	{ 0.00067f, ATTR_DIR },
-	{ 0.00035f, ATTR_LON },
-	{ 0.00024f, ATTR_TEA },
-	{ -0.00014f, ATTR_PAS },
-	{ -0.00087f, ATTR_MAR },
-	{ -0.00101f, ATTR_OTB },
-	{ -0.00173f, ATTR_DEC },
+	{0.02325f, ATTR_ACC},
+	{0.01721f, ATTR_PAC},
+	{0.00716f, ATTR_STR},
+	{0.00570f, ATTR_FIN},
+	{0.00534f, ATTR_WOR},
+	{0.00485f, ATTR_BAL},
+	{0.00438f, ATTR_HEA},
+	{0.00405f, ATTR_FIR},
+	{0.00382f, ATTR_ANT},
+	{0.00333f, ATTR_CNT},
+	{0.00323f, ATTR_AGI},
+	{0.00319f, ATTR_CON},
+	{0.00268f, ATTR_DET},
+	{0.00260f, ATTR_DRI},
+	{0.00248f, ATTR_STA},
+	{0.00208f, ATTR_TEC},
+	{0.00203f, ATTR_CRO},
+	{0.00189f, ATTR_POS},
+	{0.00177f, ATTR_FLA},
+	{0.00148f, ATTR_BRA},
+	{0.00119f, ATTR_TCK},
+	{0.00113f, ATTR_AGG},
+	{0.00110f, ATTR_CMP},
+	{0.00087f, ATTR_VIS},
+	{0.00067f, ATTR_DIR},
+	{0.00035f, ATTR_LON},
+	{0.00024f, ATTR_TEA},
+	{-0.00014f, ATTR_PAS},
+	{-0.00087f, ATTR_MAR},
+	{-0.00101f, ATTR_OTB},
+	{-0.00173f, ATTR_DEC},
 };
 
 static const RoleWeight defensiveMidfielderWeights[] = {
-	{ 0.01733f, ATTR_PAC },
-	{ 0.01655f, ATTR_ACC },
-	{ 0.00461f, ATTR_DRI },
-	{ 0.00412f, ATTR_AGI },
-	{ 0.00401f, ATTR_STA },
-	{ 0.00352f, ATTR_LON },
-	{ 0.00298f, ATTR_ANT },
-	{ 0.00289f, ATTR_BAL },
-	{ 0.00272f, ATTR_PAS },
-	{ 0.00267f, ATTR_CON },
-	{ 0.00262f, ATTR_CMP },
-	{ 0.00259f, ATTR_WOR },
-	{ 0.00256f, ATTR_CNT },
-	{ 0.00142f, ATTR_STR },
-	{ 0.00137f, ATTR_DEC },
-	{ 0.00117f, ATTR_DET },
-	{ 0.00095f, ATTR_FIR },
-	{ 0.00076f, ATTR_NAT },
-	{ 0.00049f, ATTR_TEA },
-	{ 0.00046f, ATTR_POS },
-	{ 0.00043f, ATTR_CRO },
-	{ 0.00041f, ATTR_TCK },
-	{ 0.00029f, ATTR_MAR },
-	{ 0.00018f, ATTR_TEC },
-	{ -0.00009f, ATTR_FIN },
-	{ -0.00022f, ATTR_FLA },
-	{ -0.00025f, ATTR_BRA },
-	{ -0.00035f, ATTR_OTB },
-	{ -0.00059f, ATTR_VIS },
-	{ -0.00089f, ATTR_HEA },
-	{ -0.00139f, ATTR_AGG },
-	{ -0.00156f, ATTR_DIR },
+	{0.01733f, ATTR_PAC},
+	{0.01655f, ATTR_ACC},
+	{0.00461f, ATTR_DRI},
+	{0.00412f, ATTR_AGI},
+	{0.00401f, ATTR_STA},
+	{0.00352f, ATTR_LON},
+	{0.00298f, ATTR_ANT},
+	{0.00289f, ATTR_BAL},
+	{0.00272f, ATTR_PAS},
+	{0.00267f, ATTR_CON},
+	{0.00262f, ATTR_CMP},
+	{0.00259f, ATTR_WOR},
+	{0.00256f, ATTR_CNT},
+	{0.00142f, ATTR_STR},
+	{0.00137f, ATTR_DEC},
+	{0.00117f, ATTR_DET},
+	{0.00095f, ATTR_FIR},
+	{0.00076f, ATTR_NAT},
+	{0.00049f, ATTR_TEA},
+	{0.00046f, ATTR_POS},
+	{0.00043f, ATTR_CRO},
+	{0.00041f, ATTR_TCK},
+	{0.00029f, ATTR_MAR},
+	{0.00018f, ATTR_TEC},
+	{-0.00009f, ATTR_FIN},
+	{-0.00022f, ATTR_FLA},
+	{-0.00025f, ATTR_BRA},
+	{-0.00035f, ATTR_OTB},
+	{-0.00059f, ATTR_VIS},
+	{-0.00089f, ATTR_HEA},
+	{-0.00139f, ATTR_AGG},
+	{-0.00156f, ATTR_DIR},
 };
 
 static const RoleWeight sweeperKeeperWeights[] = {
-	{ 0.03746f, ATTR_AGI },
-	{ 0.03426f, ATTR_REF },
-	{ 0.01233f, ATTR_ACC },
-	{ 0.01075f, ATTR_AER },
-	{ 0.00440f, ATTR_CNT },
-	{ 0.00394f, ATTR_DET },
-	{ 0.00346f, ATTR_PAC },
-	{ 0.00305f, ATTR_HAN },
-	{ 0.00251f, ATTR_CON },
-	{ 0.00231f, ATTR_CMD },
-	{ 0.00118f, ATTR_FIR },
-	{ 0.00092f, ATTR_ANT },
-	{ 0.00083f, ATTR_DEC },
-	{ 0.00081f, ATTR_ONE },
-	{ 0.00077f, ATTR_BRA },
-	{ 0.00066f, ATTR_AGG },
-	{ 0.00066f, ATTR_WOR },
-	{ 0.00061f, ATTR_TEA },
-	{ 0.00051f, ATTR_TEC },
-	{ 0.00039f, ATTR_THR },
-	{ 0.00030f, ATTR_PAS },
-	{ 0.00016f, ATTR_CMP },
-	{ 0.00014f, ATTR_KIC },
-	{ 0.00014f, ATTR_COM },
-	{ 0.00005f, ATTR_VIS },
+	{0.03746f, ATTR_AGI},
+	{0.03426f, ATTR_REF},
+	{0.01233f, ATTR_ACC},
+	{0.01075f, ATTR_AER},
+	{0.00440f, ATTR_CNT},
+	{0.00394f, ATTR_DET},
+	{0.00346f, ATTR_PAC},
+	{0.00305f, ATTR_HAN},
+	{0.00251f, ATTR_CON},
+	{0.00231f, ATTR_CMD},
+	{0.00118f, ATTR_FIR},
+	{0.00092f, ATTR_ANT},
+	{0.00083f, ATTR_DEC},
+	{0.00081f, ATTR_ONE},
+	{0.00077f, ATTR_BRA},
+	{0.00066f, ATTR_AGG},
+	{0.00066f, ATTR_WOR},
+	{0.00061f, ATTR_TEA},
+	{0.00051f, ATTR_TEC},
+	{0.00039f, ATTR_THR},
+	{0.00030f, ATTR_PAS},
+	{0.00016f, ATTR_CMP},
+	{0.00014f, ATTR_KIC},
+	{0.00014f, ATTR_COM},
+	{0.00005f, ATTR_VIS},
 };
 
 static const RoleWeight ballPlayingDefenderWeights[] = {
-	{ 0.01414f, ATTR_PAC },
-	{ 0.01286f, ATTR_ACC },
-	{ 0.00530f, ATTR_DRI },
-	{ 0.00425f, ATTR_BAL },
-	{ 0.00327f, ATTR_CNT },
-	{ 0.00317f, ATTR_ANT },
-	{ 0.00313f, ATTR_STR },
-	{ 0.00253f, ATTR_WOR },
-	{ 0.00232f, ATTR_AGI },
-	{ 0.00205f, ATTR_CON },
-	{ 0.00180f, ATTR_TCK },
-	{ 0.00169f, ATTR_DET },
-	{ 0.00149f, ATTR_HEA },
-	{ 0.00132f, ATTR_PAS },
-	{ 0.00131f, ATTR_POS },
-	{ 0.00129f, ATTR_CMP },
-	{ 0.00124f, ATTR_STA },
-	{ 0.00113f, ATTR_AGG },
-	{ 0.00090f, ATTR_FIR },
-	{ 0.00073f, ATTR_BRA },
-	{ 0.00068f, ATTR_VIS },
-	{ 0.00047f, ATTR_DEC },
-	{ 0.00023f, ATTR_TEC },
-	{ 0.00019f, ATTR_MAR },
-	{ 0.00004f, ATTR_CRO },
-	{ -0.00008f, ATTR_LON },
-	{ -0.00013f, ATTR_FIN },
-	{ -0.00015f, ATTR_TEA },
-	{ -0.00024f, ATTR_FLA },
-	{ -0.00032f, ATTR_DIR },
-	{ -0.00040f, ATTR_OTB },
+	{0.01414f, ATTR_PAC},
+	{0.01286f, ATTR_ACC},
+	{0.00530f, ATTR_DRI},
+	{0.00425f, ATTR_BAL},
+	{0.00327f, ATTR_CNT},
+	{0.00317f, ATTR_ANT},
+	{0.00313f, ATTR_STR},
+	{0.00253f, ATTR_WOR},
+	{0.00232f, ATTR_AGI},
+	{0.00205f, ATTR_CON},
+	{0.00180f, ATTR_TCK},
+	{0.00169f, ATTR_DET},
+	{0.00149f, ATTR_HEA},
+	{0.00132f, ATTR_PAS},
+	{0.00131f, ATTR_POS},
+	{0.00129f, ATTR_CMP},
+	{0.00124f, ATTR_STA},
+	{0.00113f, ATTR_AGG},
+	{0.00090f, ATTR_FIR},
+	{0.00073f, ATTR_BRA},
+	{0.00068f, ATTR_VIS},
+	{0.00047f, ATTR_DEC},
+	{0.00023f, ATTR_TEC},
+	{0.00019f, ATTR_MAR},
+	{0.00004f, ATTR_CRO},
+	{-0.00008f, ATTR_LON},
+	{-0.00013f, ATTR_FIN},
+	{-0.00015f, ATTR_TEA},
+	{-0.00024f, ATTR_FLA},
+	{-0.00032f, ATTR_DIR},
+	{-0.00040f, ATTR_OTB},
 };
 
 static const RoleWeight fullBackWeights[] = {
-	{ 0.03107f, ATTR_PAC },
-	{ 0.02468f, ATTR_ACC },
-	{ 0.00753f, ATTR_STA },
-	{ 0.00685f, ATTR_DRI },
-	{ 0.00596f, ATTR_AGI },
-	{ 0.00461f, ATTR_DET },
-	{ 0.00399f, ATTR_WOR },
-	{ 0.00371f, ATTR_ANT },
-	{ 0.00342f, ATTR_CNT },
-	{ 0.00303f, ATTR_BAL },
-	{ 0.00283f, ATTR_CON },
-	{ 0.00252f, ATTR_STR },
-	{ 0.00217f, ATTR_LON },
-	{ 0.00215f, ATTR_FIN },
-	{ 0.00192f, ATTR_HEA },
-	{ 0.00182f, ATTR_DEC },
-	{ 0.00154f, ATTR_CRO },
-	{ 0.00140f, ATTR_MAR },
-	{ 0.00122f, ATTR_FIR },
-	{ 0.00117f, ATTR_POS },
-	{ 0.00067f, ATTR_AGG },
-	{ 0.00049f, ATTR_LTH },
-	{ 0.00033f, ATTR_PAS },
-	{ 0.00012f, ATTR_TCK },
-	{ 0.00009f, ATTR_TEA },
+	{0.03107f, ATTR_PAC},
+	{0.02468f, ATTR_ACC},
+	{0.00753f, ATTR_STA},
+	{0.00685f, ATTR_DRI},
+	{0.00596f, ATTR_AGI},
+	{0.00461f, ATTR_DET},
+	{0.00399f, ATTR_WOR},
+	{0.00371f, ATTR_ANT},
+	{0.00342f, ATTR_CNT},
+	{0.00303f, ATTR_BAL},
+	{0.00283f, ATTR_CON},
+	{0.00252f, ATTR_STR},
+	{0.00217f, ATTR_LON},
+	{0.00215f, ATTR_FIN},
+	{0.00192f, ATTR_HEA},
+	{0.00182f, ATTR_DEC},
+	{0.00154f, ATTR_CRO},
+	{0.00140f, ATTR_MAR},
+	{0.00122f, ATTR_FIR},
+	{0.00117f, ATTR_POS},
+	{0.00067f, ATTR_AGG},
+	{0.00049f, ATTR_LTH},
+	{0.00033f, ATTR_PAS},
+	{0.00012f, ATTR_TCK},
+	{0.00009f, ATTR_TEA},
 };
 
 // FM27's WM / W weights on straight lines, per point from 10 (see getInsideForwardScore)
 static const RoleWeight insideForwardWeights[] = {
-	{ 0.0199364f, ATTR_PAC },
-	{ 0.0163132f, ATTR_ACC },
-	{ 0.0092227f, ATTR_STA },
-	{ 0.0068700f, ATTR_DRI },
-	{ 0.0066818f, ATTR_ANT },
-	{ 0.0055525f, ATTR_STR },
-	{ 0.0052231f, ATTR_CNT },
-	{ 0.0048937f, ATTR_FIN },
-	{ 0.0035762f, ATTR_BAL },
-	{ 0.0035762f, ATTR_LON },
-	{ 0.0033409f, ATTR_PRE },
-	{ 0.0025410f, ATTR_CON },
-	{ 0.0022586f, ATTR_AGI },
-	{ 0.0019292f, ATTR_WOR },
-	{ 0.0015058f, ATTR_PRO },
-	{ 0.0009882f, ATTR_VIS },
-	{ 0.0007999f, ATTR_SPO },
+	{0.0199364f, ATTR_PAC},
+	{0.0163132f, ATTR_ACC},
+	{0.0092227f, ATTR_STA},
+	{0.0068700f, ATTR_DRI},
+	{0.0066818f, ATTR_ANT},
+	{0.0055525f, ATTR_STR},
+	{0.0052231f, ATTR_CNT},
+	{0.0048937f, ATTR_FIN},
+	{0.0035762f, ATTR_BAL},
+	{0.0035762f, ATTR_LON},
+	{0.0033409f, ATTR_PRE},
+	{0.0025410f, ATTR_CON},
+	{0.0022586f, ATTR_AGI},
+	{0.0019292f, ATTR_WOR},
+	{0.0015058f, ATTR_PRO},
+	{0.0009882f, ATTR_VIS},
+	{0.0007999f, ATTR_SPO},
 };
 
 // FM27's AM weights on straight lines, per point from 10 (see getAttackingMidfielderScore)
 static const RoleWeight attackingMidfielderWeights[] = {
-	{ 0.0136702f, ATTR_PAC },
-	{ 0.0128229f, ATTR_ACC },
-	{ 0.0064960f, ATTR_STA },
-	{ 0.0046602f, ATTR_ANT },
-	{ 0.0044130f, ATTR_DRI },
-	{ 0.0043424f, ATTR_STR },
-	{ 0.0035657f, ATTR_CNT },
-	{ 0.0034951f, ATTR_FIN },
-	{ 0.0026478f, ATTR_BAL },
-	{ 0.0025419f, ATTR_LON },
-	{ 0.0025066f, ATTR_PRE },
-	{ 0.0021183f, ATTR_AGI },
-	{ 0.0019064f, ATTR_CON },
-	{ 0.0014828f, ATTR_WOR },
-	{ 0.0011297f, ATTR_PRO },
-	{ 0.0009885f, ATTR_VIS },
-	{ 0.0006002f, ATTR_SPO },
+	{0.0136702f, ATTR_PAC},
+	{0.0128229f, ATTR_ACC},
+	{0.0064960f, ATTR_STA},
+	{0.0046602f, ATTR_ANT},
+	{0.0044130f, ATTR_DRI},
+	{0.0043424f, ATTR_STR},
+	{0.0035657f, ATTR_CNT},
+	{0.0034951f, ATTR_FIN},
+	{0.0026478f, ATTR_BAL},
+	{0.0025419f, ATTR_LON},
+	{0.0025066f, ATTR_PRE},
+	{0.0021183f, ATTR_AGI},
+	{0.0019064f, ATTR_CON},
+	{0.0014828f, ATTR_WOR},
+	{0.0011297f, ATTR_PRO},
+	{0.0009885f, ATTR_VIS},
+	{0.0006002f, ATTR_SPO},
 };
 
 /**
@@ -252,8 +252,7 @@ static float getAdvancedForwardScore(const Player *player) {
 		return score;
 	}
 
-	const float speed = 0.02325f * ((float)attributes[ATTR_ACC] / 5.f - 10.f)
-		+ 0.01721f * ((float)attributes[ATTR_PAC] / 5.f - 10.f) + ADVANCED_FORWARD_JUMPING_REACH * leap;
+	const float speed = 0.02325f * ((float)attributes[ATTR_ACC] / 5.f - 10.f) + 0.01721f * ((float)attributes[ATTR_PAC] / 5.f - 10.f) + ADVANCED_FORWARD_JUMPING_REACH * leap;
 	return score + 0.191f * speed * score;
 }
 
@@ -273,8 +272,7 @@ static float getDefensiveMidfielderScore(const Player *player) {
 	const uint8_t right = attributes[ATTR_RIG];
 	float score = 0.00088f * ((float)(left < right ? left : right) / 5.f - 10.f);
 	for (size_t i = 0; i < sizeof(defensiveMidfielderWeights) / sizeof(*defensiveMidfielderWeights); ++i) {
-		score += defensiveMidfielderWeights[i].weight
-			* ((float)attributes[defensiveMidfielderWeights[i].attribute] / 5.f - 10.f);
+		score += defensiveMidfielderWeights[i].weight * ((float)attributes[defensiveMidfielderWeights[i].attribute] / 5.f - 10.f);
 	}
 
 	// Jumping Reach below 10 costs nothing more
@@ -321,14 +319,12 @@ static float getBallPlayingDefenderScore(const Player *player) {
 	const uint8_t right = attributes[ATTR_RIG];
 	float score = -0.00033f * ((float)(left < right ? left : right) / 5.f - 10.f);
 	for (size_t i = 0; i < sizeof(ballPlayingDefenderWeights) / sizeof(*ballPlayingDefenderWeights); ++i) {
-		score += ballPlayingDefenderWeights[i].weight
-			* ((float)attributes[ballPlayingDefenderWeights[i].attribute] / 5.f - 10.f);
+		score += ballPlayingDefenderWeights[i].weight * ((float)attributes[ballPlayingDefenderWeights[i].attribute] / 5.f - 10.f);
 	}
 
 	// Jumping Reach below 10 costs nothing more
 	const float leap = (float)(attributes[ATTR_JUM] > 50 ? attributes[ATTR_JUM] : 50) / 5.f - 10.f;
-	return score
-		+ leap * (BALL_PLAYING_DEFENDER_JUMPING_REACH - 0.00045f * ((float)attributes[ATTR_HEA] / 5.f - 10.f));
+	return score + leap * (BALL_PLAYING_DEFENDER_JUMPING_REACH - 0.00045f * ((float)attributes[ATTR_HEA] / 5.f - 10.f));
 }
 
 /**
@@ -338,8 +334,7 @@ static float getBallPlayingDefenderScore(const Player *player) {
  * out about 0.07 too low). Returns CANNOT_PLAY_ROLE for players who can't play at right- or left-back.
  */
 static float getFullBackScore(const Player *player) {
-	if (player->positions[POSITION_CODE_DR] < MINIMUM_POSITIONAL_PROFICIENCY
-		&& player->positions[POSITION_CODE_DL] < MINIMUM_POSITIONAL_PROFICIENCY) {
+	if (player->positions[POSITION_CODE_DR] < MINIMUM_POSITIONAL_PROFICIENCY && player->positions[POSITION_CODE_DL] < MINIMUM_POSITIONAL_PROFICIENCY) {
 		return CANNOT_PLAY_ROLE;
 	}
 
@@ -362,23 +357,19 @@ static float getFullBackScore(const Player *player) {
  * Returns CANNOT_PLAY_ROLE for players who can't play at AML or AMR.
  */
 static float getInsideForwardScore(const Player *player) {
-	if (player->positions[POSITION_CODE_AML] < MINIMUM_POSITIONAL_PROFICIENCY
-		&& player->positions[POSITION_CODE_AMR] < MINIMUM_POSITIONAL_PROFICIENCY) {
+	if (player->positions[POSITION_CODE_AML] < MINIMUM_POSITIONAL_PROFICIENCY && player->positions[POSITION_CODE_AMR] < MINIMUM_POSITIONAL_PROFICIENCY) {
 		return CANNOT_PLAY_ROLE;
 	}
 
 	const uint8_t *attributes = player->attributes;
 	const uint8_t left = attributes[ATTR_LEF];
 	const uint8_t right = attributes[ATTR_RIG];
-	float score = INSIDE_FORWARD_WEAK_FOOT * ((float)(left < right ? left : right) / 5.f - 10.f)
-		+ (attributes[ATTR_JUM] > 50 ? INSIDE_FORWARD_JUMPING_REACH : INSIDE_FORWARD_LOW_JUMPING_REACH)
-			* ((float)attributes[ATTR_JUM] / 5.f - 10.f);
+	float score = INSIDE_FORWARD_WEAK_FOOT * ((float)(left < right ? left : right) / 5.f - 10.f) + (attributes[ATTR_JUM] > 50 ? INSIDE_FORWARD_JUMPING_REACH : INSIDE_FORWARD_LOW_JUMPING_REACH) * ((float)attributes[ATTR_JUM] / 5.f - 10.f);
 	for (size_t i = 0; i < sizeof(insideForwardWeights) / sizeof(*insideForwardWeights); ++i) {
 		score += insideForwardWeights[i].weight * ((float)attributes[insideForwardWeights[i].attribute] / 5.f - 10.f);
 	}
 
-	return score + INSIDE_FORWARD_PACE_ACCELERATION * ((float)attributes[ATTR_PAC] / 5.f - 10.f)
-		* ((float)attributes[ATTR_ACC] / 5.f - 10.f);
+	return score + INSIDE_FORWARD_PACE_ACCELERATION * ((float)attributes[ATTR_PAC] / 5.f - 10.f) * ((float)attributes[ATTR_ACC] / 5.f - 10.f);
 }
 
 /**
@@ -396,15 +387,12 @@ static float getAttackingMidfielderScore(const Player *player) {
 	const uint8_t *attributes = player->attributes;
 	const uint8_t left = attributes[ATTR_LEF];
 	const uint8_t right = attributes[ATTR_RIG];
-	float score = ATTACKING_MIDFIELDER_WEAK_FOOT * ((float)(left < right ? left : right) / 5.f - 10.f)
-		+ ATTACKING_MIDFIELDER_JUMPING_REACH * ((float)attributes[ATTR_JUM] / 5.f - 10.f);
+	float score = ATTACKING_MIDFIELDER_WEAK_FOOT * ((float)(left < right ? left : right) / 5.f - 10.f) + ATTACKING_MIDFIELDER_JUMPING_REACH * ((float)attributes[ATTR_JUM] / 5.f - 10.f);
 	for (size_t i = 0; i < sizeof(attackingMidfielderWeights) / sizeof(*attackingMidfielderWeights); ++i) {
-		score += attackingMidfielderWeights[i].weight
-			* ((float)attributes[attackingMidfielderWeights[i].attribute] / 5.f - 10.f);
+		score += attackingMidfielderWeights[i].weight * ((float)attributes[attackingMidfielderWeights[i].attribute] / 5.f - 10.f);
 	}
 
-	return score + ATTACKING_MIDFIELDER_PACE_ACCELERATION * ((float)attributes[ATTR_PAC] / 5.f - 10.f)
-		* ((float)attributes[ATTR_ACC] / 5.f - 10.f);
+	return score + ATTACKING_MIDFIELDER_PACE_ACCELERATION * ((float)attributes[ATTR_PAC] / 5.f - 10.f) * ((float)attributes[ATTR_ACC] / 5.f - 10.f);
 }
 
 /**
@@ -448,7 +436,7 @@ void getSortedRoleRatings(Player *player) {
 			player->ratings[i] = player->ratings[i - 1];
 			--i;
 		}
-		player->ratings[i] = (Rating){ .value = value, .role = role };
+		player->ratings[i] = (Rating){.value = value, .role = role};
 	}
 }
 

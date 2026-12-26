@@ -25,7 +25,7 @@ static uint64_t readPointerVector(const uint64_t address, uint64_t **out) {
 
 	const uint64_t count = (end - start) / 8;
 	uint64_t *items = malloc(count * 8);
-	if (items == NULL || !readFromMemory(processContext.handle, start, count * 8, (uint8_t*)items)) {
+	if (items == NULL || !readFromMemory(processContext.handle, start, count * 8, (uint8_t *)items)) {
 		free(items);
 		return 0;
 	}
@@ -35,8 +35,8 @@ static uint64_t readPointerVector(const uint64_t address, uint64_t **out) {
 }
 
 static int compareUids(const void *a, const void *b) {
-	const uint32_t x = *(const uint32_t*)a;
-	const uint32_t y = *(const uint32_t*)b;
+	const uint32_t x = *(const uint32_t *)a;
+	const uint32_t y = *(const uint32_t *)b;
 	return (x > y) - (x < y);
 }
 
@@ -80,7 +80,7 @@ uint32_t *shortlist_readPlayerUids(void) {
 				uids[unique++] = uids[i];
 			}
 		}
-		((Header*)uids - 1)->count = unique;
+		((Header *)uids - 1)->count = unique;
 	}
 #endif
 

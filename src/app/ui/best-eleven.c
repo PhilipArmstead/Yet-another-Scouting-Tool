@@ -32,7 +32,7 @@
 #define TABLE_WIDTH 350.f
 #define ROW_HEIGHT 45.f
 #define NAME_LEFT 98.f
-#define NAME_WIDTH 140.f // that the rest of the layout leaves room for
+#define NAME_WIDTH 140.f		 // that the rest of the layout leaves room for
 #define MAX_NAME_WIDTH 210.f // longer ones end in "..."
 #define ICON_SIZE 16.f
 #define FILTERS_WIDTH 251.f
@@ -200,8 +200,7 @@ static void insertTopK(
 	uint8_t *count,
 	const uint8_t capacity,
 	const uint32_t searchIndex,
-	const float rating
-) {
+	const float rating) {
 	if (*count < capacity) {
 		uint8_t pos = (*count)++;
 		while (pos > 0 && topValues[pos - 1] < rating) {
@@ -244,8 +243,7 @@ static void assignFormation(
 	const uint32_t playerCount,
 	const PositionCode positions[FORMATION_POSITION_COUNT],
 	const BestElevenFilters filters,
-	BestElevenRow outSlots[FORMATION_POSITION_COUNT]
-) {
+	BestElevenRow outSlots[FORMATION_POSITION_COUNT]) {
 	// Default every slot to empty; filled in as the solver assigns players.
 	for (uint8_t i = 0; i < FORMATION_POSITION_COUNT; ++i) {
 		outSlots[i] = (BestElevenRow){.player = NULL, .rating = 0};
@@ -295,8 +293,7 @@ static void assignFormation(
 				player->age > filters.maxAge ||
 				player->condition < filters.minCondition ||
 				player->condition > filters.maxCondition ||
-				(filters.excludeInjured && player->injury.duration)
-			) {
+				(filters.excludeInjured && player->injury.duration)) {
 				continue;
 			}
 
@@ -322,7 +319,7 @@ static void assignFormation(
 	// remains. Dummy rows cost 0.
 	const uint32_t dim = candidateCount > FORMATION_POSITION_COUNT ? candidateCount : FORMATION_POSITION_COUNT;
 
-	float **matrix = malloc(dim * sizeof(float*));
+	float **matrix = malloc(dim * sizeof(float *));
 	for (uint32_t i = 0; i < dim; ++i) {
 		matrix[i] = malloc(dim * sizeof(float));
 		for (uint32_t j = 0; j < dim; ++j) {

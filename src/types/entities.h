@@ -20,14 +20,14 @@ typedef struct {
 	uint64_t address;
 	uint8_t teamType;
 	uint8_t trainingFacilities; // 1-20, or 0 if unread
-	uint8_t nationTier; // 1 = major footballing nation
-	uint8_t nationIndex; // 0xFF if unread
-	int8_t divisionLevel; // 0 = top division
-	int8_t playingStyle; // its usual one lately, 0-3; -1 if unknown
-	uint16_t reputation; // the first team's, or 0 if unread
+	uint8_t nationTier;					// 1 = major footballing nation
+	uint8_t nationIndex;				// 0xFF if unread
+	int8_t divisionLevel;				// 0 = top division
+	int8_t playingStyle;				// its usual one lately, 0-3; -1 if unknown
+	uint16_t reputation;				// the first team's, or 0 if unread
 	uint16_t leagueReputation;
 	uint16_t divisionReputation; // next season's division once it's known, otherwise the current one
-	int32_t squadStrength; // or 0 if unread
+	int32_t squadStrength;			 // or 0 if unread
 	uint64_t divisionAddress;
 } Club;
 
@@ -56,9 +56,9 @@ typedef struct {
 		uint64_t address;
 		uint32_t uid;
 	} targets[CAREER_PLAN_COUNT]; // what a career plan can name that would mean joining this club
-	uint64_t *fierceRivals; // vector of club addresses
-	uint64_t *dislikedPeople; // vector of person addresses
-	float averageRating; // every player's average match rating in the whole game
+	uint64_t *fierceRivals;				// vector of club addresses
+	uint64_t *dislikedPeople;			// vector of person addresses
+	float averageRating;					// every player's average match rating in the whole game
 	uint16_t divisionReputation;
 	uint8_t benefactorType;
 	int8_t latestStyle; // of its latest tactic, which decides what its staff look for; 0-3, or -1 if unknown
@@ -129,7 +129,7 @@ typedef struct {
 	char commonName[PERSON_COMMON_NAME_LENGTH + 1];
 	uint8_t nationality[4];
 	Injury injury;
-	int64_t clubIndex; // -1 means unemployed
+	int64_t clubIndex;				 // -1 means unemployed
 	int64_t trainingClubIndex; // the loan club for players on loan, otherwise the same as clubIndex
 	int64_t previousClubIndex; // -1 means none
 	uint64_t personAddress;
@@ -143,7 +143,7 @@ typedef struct {
 	int32_t askingValue;
 	int32_t transferInterest; // in joining the user's club; INTEREST_NONE if it doesn't apply
 	int32_t loanInterest;
-	float form; // how far his recent match ratings are above or below normal, -0.5 to 0.5
+	float form;							 // how far his recent match ratings are above or below normal, -0.5 to 0.5
 	int32_t careerPlanScore; // what his career plans add to his interest in the user's club
 	Date dateOfBirth;
 	Date joined; // or left his last club, if he's unemployed
@@ -170,10 +170,10 @@ typedef struct {
 	uint8_t contractType;
 	uint8_t contractFlags;
 	uint8_t shownStatus; // 1 = star player
-	int8_t playingTime; // -100 to 100
+	int8_t playingTime;	 // -100 to 100
 	int8_t cupPlayingTime;
-	int8_t clubLiking; // of the user's club, negative for dislikes
-	bool hasClubPlan; // for the user's club
+	int8_t clubLiking;	// of the user's club, negative for dislikes
+	bool hasClubPlan;		// for the user's club
 	bool hasNationPlan; // to play in its nation
 	bool isRollingContract;
 	bool isLateBloomer;

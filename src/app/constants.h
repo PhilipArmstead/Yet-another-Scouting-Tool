@@ -280,16 +280,16 @@
 #define PLAYER_OFFSET_PREFERRED_POSITION 0x266
 
 // Attribute indices relative to PLAYER_OFFSET_ATTRIBUTES (0x217)
-#define ATTR_CRO 0 // Crossing
-#define ATTR_DRI 1 // Dribbling
-#define ATTR_FIN 2 // Finishing
-#define ATTR_HEA 3 // Heading
-#define ATTR_LON 4 // LongShots
-#define ATTR_MAR 5 // Marking
-#define ATTR_OTB 6 // OffTheBall
-#define ATTR_PAS 7 // Passing
-#define ATTR_PEN 8 // PenaltyTaking
-#define ATTR_TCK 9 // Tackling
+#define ATTR_CRO 0	// Crossing
+#define ATTR_DRI 1	// Dribbling
+#define ATTR_FIN 2	// Finishing
+#define ATTR_HEA 3	// Heading
+#define ATTR_LON 4	// LongShots
+#define ATTR_MAR 5	// Marking
+#define ATTR_OTB 6	// OffTheBall
+#define ATTR_PAS 7	// Passing
+#define ATTR_PEN 8	// PenaltyTaking
+#define ATTR_TCK 9	// Tackling
 #define ATTR_VIS 10 // Vision
 #define ATTR_HAN 11 // Handling
 #define ATTR_AER 12 // AerialReach

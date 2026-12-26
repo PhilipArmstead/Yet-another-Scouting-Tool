@@ -69,8 +69,8 @@ static inline int32_t getLoyalty(const Player *player) {
 /** A youngster who isn't for sale; the game won't let him weigh up some parts of an offer. */
 static inline bool isUnavailableYoungster(const Player *player, const uint8_t maximumAge) {
 	return !isUnemployed(player) && !isTransferListed(player) &&
-		!(player->contractFlags & CONTRACT_FLAG_AVAILABLE) &&
-		(player->contractType == CONTRACT_TYPE_YOUTH || player->age <= maximumAge);
+				 !(player->contractFlags & CONTRACT_FLAG_AVAILABLE) &&
+				 (player->contractType == CONTRACT_TYPE_YOUTH || player->age <= maximumAge);
 }
 
 static int32_t getContractDaysLeft(const Player *player, const Date today) {
@@ -86,8 +86,8 @@ static int32_t getContractDaysLeft(const Player *player, const Date today) {
 uint8_t interest_getStatus(const Player *player) {
 	static const uint8_t shownStatuses[] = {10, 9, 8, 7, 7, 7, 6, 6, 5, 4, 4, 4, 3, 2, 8, 7, 7, 7, 7, 7, 5, 1};
 	const uint8_t shown = player->shownStatus >= 1 && player->shownStatus <= sizeof(shownStatuses)
-		? shownStatuses[player->shownStatus - 1]
-		: 0;
+													? shownStatuses[player->shownStatus - 1]
+													: 0;
 
 	const int8_t playingTime = player->playingTime;
 	const bool isProspect = player->age <= 21;
@@ -98,8 +98,7 @@ uint8_t interest_getStatus(const Player *player) {
 		actual = 8;
 	} else if (
 		((player->shownStatus & 0xFC) == 0x10 && player->cupPlayingTime >= 0) ||
-		(playingTime >= 30 && player->positions[POSITION_CODE_GK] < 18)
-	) {
+		(playingTime >= 30 && player->positions[POSITION_CODE_GK] < 18)) {
 		actual = 7;
 	} else if (playingTime >= 10) {
 		actual = isProspect ? 4 : 6;
@@ -199,9 +198,8 @@ static int32_t scoreLeagueReputation(const Offer *offer) {
 		return 0;
 	}
 	if (isUnemployed(player)
-		? 220 * player->ca < getStatusBar(from, 7)
-		: !isGoodEnough(player, from, getContractDaysLeft(player, offer->today) <= 200 ? 7 : 5)
-	) {
+				? 220 * player->ca < getStatusBar(from, 7)
+				: !isGoodEnough(player, from, getContractDaysLeft(player, offer->today) <= 200 ? 7 : 5)) {
 		return 0;
 	}
 
@@ -230,8 +228,7 @@ static int32_t scoreLeagueReputation(const Offer *offer) {
 	if (
 		difference < 0 &&
 		getReputation(from) > getReputation(to) &&
-		daysBetween(player->joined, offer->today) <= 500
-	) {
+		daysBetween(player->joined, offer->today) <= 500) {
 		score = scale(score, 1.5);
 	}
 	return score;
@@ -313,7 +310,7 @@ static int32_t getAbilityRating(const Offer *offer, const uint8_t offered) {
 	}
 	rating *= 220;
 	const bool isFormIgnored = (offer->isLoan && player->age < 23) ||
-		(!isUnemployed(player) && isTransferListed(player) && offered <= 7);
+														 (!isUnemployed(player) && isTransferListed(player) && offered <= 7);
 	if (!isFormIgnored) {
 		const int32_t change = scale(rating / 4, player->form);
 		rating += change > 0 && player->age >= 30 ? change / 2 : change;
@@ -346,8 +343,7 @@ static int32_t scoreAbility(const Offer *offer, const uint8_t offered) {
 	const int32_t rating = getAbilityRating(offer, offered);
 	if (
 		!offer->isLoan && offer->managedClub->benefactorType == 2 && to->divisionLevel > 0 &&
-		(offer->from == NULL || to->divisionLevel - offer->from->divisionLevel <= 1)
-	) {
+		(offer->from == NULL || to->divisionLevel - offer->from->divisionLevel <= 1)) {
 		bar = scale(bar, 1.05);
 	}
 
@@ -419,7 +415,7 @@ static int32_t scoreStatus(const Offer *offer, const uint8_t offered) {
 		}
 		if (offered <= 6 && current <= 4 && !(player->contractFlags & CONTRACT_FLAG_AVAILABLE)) {
 			const double factor = getLoyalty(player) / 100.0 + 1.1 +
-				(from && from->divisionAddress == to->divisionAddress ? 0.3 : 0);
+														(from && from->divisionAddress == to->divisionAddress ? 0.3 : 0);
 			const int32_t drop = (int32_t)(reputation - getReputation(from) * factor);
 			if (drop < 0) {
 				return 8 * drop;
@@ -449,8 +445,7 @@ static int32_t scoreStatus(const Offer *offer, const uint8_t offered) {
 	}
 	if (
 		offered <= 6 &&
-		(player->worldReputation >= 4000 || (isGoalkeeper(player) && player->worldReputation >= 2250))
-	) {
+		(player->worldReputation >= 4000 || (isGoalkeeper(player) && player->worldReputation >= 2250))) {
 		if (player->currentReputation > 0.85 * reputation) {
 			score *= isGoalkeeper(player) ? 30 : 10;
 		} else if (player->currentReputation > 0.7 * reputation) {
@@ -464,7 +459,7 @@ static int32_t scoreStatus(const Offer *offer, const uint8_t offered) {
 static int32_t scoreStyle(const Offer *offer) {
 	const Player *player = offer->player;
 	const bool isMatch = offer->isLoan && offer->from && player->age <= 23 &&
-		offer->to->playingStyle >= 0 && offer->to->playingStyle == offer->from->playingStyle;
+											 offer->to->playingStyle >= 0 && offer->to->playingStyle == offer->from->playingStyle;
 	return isMatch ? 2 * player->currentReputation : 0;
 }
 
@@ -512,7 +507,7 @@ static int32_t scoreTransferListed(const Offer *offer) {
 
 	const int32_t reputation = getReputation(to);
 	const int32_t tooGood = player->currentReputation - reputation +
-		4 * maximum(0, player->worldReputation - reputation);
+													4 * maximum(0, player->worldReputation - reputation);
 	return maximum(0, score - maximum(0, 2 * tooGood));
 }
 
@@ -524,14 +519,13 @@ static int32_t scoreLoanListed(const Offer *offer) {
 	}
 
 	const bool isSameNation = offer->to->nationIndex == from->nationIndex ||
-		offer->to->nationIndex == player->nationality[0];
+														offer->to->nationIndex == player->nationality[0];
 	const int32_t tooGood = maximum(
 		0,
-		(isSameNation ? 2 : 20) * (player->currentReputation - getReputation(offer->to))
-	);
+		(isSameNation ? 2 : 20) * (player->currentReputation - getReputation(offer->to)));
 	const int32_t score = maximum(0, player->currentReputation - tooGood);
 	const bool isStale = isTransferListed(player) && player->worldReputation < 6000 &&
-		daysBetween(player->listed, offer->today) >= 30;
+											 daysBetween(player->listed, offer->today) >= 30;
 	return isStale ? 2 * score : score;
 }
 
@@ -539,8 +533,7 @@ static int32_t scoreJustJoined(const Offer *offer, const uint8_t offered) {
 	const Player *player = offer->player;
 	if (
 		isUnemployed(player) || isTransferListed(player) || player->contractType == CONTRACT_TYPE_YOUTH ||
-		(offer->isLoan && interest_getStatus(player) < 5)
-	) {
+		(offer->isLoan && interest_getStatus(player) < 5)) {
 		return 0;
 	}
 
@@ -562,7 +555,7 @@ static int32_t scoreJustJoined(const Offer *offer, const uint8_t offered) {
 	}
 
 	const int32_t score = (window - days + 1) * getLoyalty(player) * (11 - offered) *
-		(player->contractType == CONTRACT_TYPE_AMATEUR ? 1000 : 100);
+												(player->contractType == CONTRACT_TYPE_AMATEUR ? 1000 : 100);
 	return hasSignedAgain && player->age <= 23 ? -score / 2 : -score;
 }
 
@@ -572,12 +565,10 @@ static bool isRegionBlocked(const Nation *nation, const Offer *offer) {
 	const uint8_t to = offer->toNation->continentId;
 	// shortcut: skips the rules particular nations have for others, needed for clubs in Africa, Asia or Israel
 	return (to == CONTINENT_SOUTH_AMERICA && from != CONTINENT_SOUTH_AMERICA && from != CONTINENT_AFRICA) ||
-		(from == CONTINENT_EUROPE && to != CONTINENT_EUROPE && offer->to->divisionLevel > 1) ||
-		(
-			!isUnemployed(offer->player) && offer->fromNation &&
-			offer->fromNation->regionId != REGION_BRITISH_ISLES &&
-			offer->toNation->regionId == REGION_BRITISH_ISLES && offer->to->divisionLevel > 3
-		);
+				 (from == CONTINENT_EUROPE && to != CONTINENT_EUROPE && offer->to->divisionLevel > 1) ||
+				 (!isUnemployed(offer->player) && offer->fromNation &&
+					offer->fromNation->regionId != REGION_BRITISH_ISLES &&
+					offer->toNation->regionId == REGION_BRITISH_ISLES && offer->to->divisionLevel > 3);
 }
 
 static int32_t scoreRegion(const Offer *offer) {
@@ -594,8 +585,7 @@ static int32_t scoreRegion(const Offer *offer) {
 	const Nation *residence = !isUnemployed(player) && offer->fromNation ? offer->fromNation : home;
 	const bool isNewContinent = home->continentId != to->continentId && residence->continentId != to->continentId;
 	if (isUnemployed(player) && !isNewContinent && player->worldReputation >= 5000 &&
-		daysBetween(player->joined, offer->today) >= 30
-	) {
+			daysBetween(player->joined, offer->today) >= 30) {
 		return 0;
 	}
 	if (!isRegionBlocked(home, offer) || !isRegionBlocked(residence, offer)) {
@@ -631,7 +621,7 @@ static bool isRefusedOutright(const Offer *offer) {
 
 	// He won't go back to a club he left within the last 150 days
 	return player->careerPlanScore == 0 && player->previousClubIndex == managedClub->clubIndex &&
-		daysBetween(player->joined, offer->today) <= 150;
+				 daysBetween(player->joined, offer->today) <= 150;
 }
 
 int32_t interest_getScore(const Offer *offer, const uint8_t status) {
@@ -642,15 +632,15 @@ int32_t interest_getScore(const Offer *offer, const uint8_t status) {
 
 	const int32_t statusScore = scoreStatus(offer, status);
 	int32_t score = scoreAbility(offer, status) +
-		scoreLeagueReputation(offer) +
-		scoreClubReputation(offer, interest_getStatus(player)) +
-		(player->isRetiring ? statusScore / 3 : statusScore) +
-		scoreTitleRace(offer) +
-		scoreStyle(offer) +
-		scoreJustJoined(offer, status) +
-		scoreTransferListed(offer) +
-		scoreLoanListed(offer) +
-		scoreRegion(offer);
+									scoreLeagueReputation(offer) +
+									scoreClubReputation(offer, interest_getStatus(player)) +
+									(player->isRetiring ? statusScore / 3 : statusScore) +
+									scoreTitleRace(offer) +
+									scoreStyle(offer) +
+									scoreJustJoined(offer, status) +
+									scoreTransferListed(offer) +
+									scoreLoanListed(offer) +
+									scoreRegion(offer);
 	if (!isUnemployed(player) || player->hasClubPlan || daysBetween(player->joined, offer->today) >= 30) {
 		score += player->careerPlanScore;
 	}
@@ -707,8 +697,7 @@ void interest_update(Player *players, const uint64_t playerCount) {
 		}
 
 		const Club *from = entities_getClub(
-			isUnemployed(player) ? player->previousClubIndex : player->clubIndex
-		);
+			isUnemployed(player) ? player->previousClubIndex : player->clubIndex);
 		Offer offer = {
 			.player = player,
 			.nation = entities_getNation(player->nationality[0]),

@@ -3,8 +3,8 @@
 
 #include "club-search.h"
 #include "app/cache.h"
-#include "app/types.h"
 #include "app/helpers/text.h"
+#include "app/types.h"
 #include "app/ui/player-search.h"
 #include "core/logger.h"
 #include "platform/platform.h"
@@ -88,9 +88,7 @@ static void runSearch(SearchContext *context) {
 	// Add matching options
 	for (uint64_t i = 0; i < gameContext.clubCount && count < CLUB_SEARCH_LIMIT; i++) {
 		if (
-			text_matches(query, gameContext.clubs[i].name)
-			|| text_matches(query, gameContext.clubs[i].shortName)
-		) {
+			text_matches(query, gameContext.clubs[i].name) || text_matches(query, gameContext.clubs[i].shortName)) {
 			indices[count] = i;
 			++count;
 		}
@@ -123,8 +121,7 @@ static void runSearch(SearchContext *context) {
 	LOG_DEBUG(
 		"Searched %" PRIu64 " clubs in %" PRId64 " microseconds",
 		context->count,
-		platform_getMicroseconds() - timeStart
-	);
+		platform_getMicroseconds() - timeStart);
 
 	// Schedule UI update on the main thread
 	platform_runOnMainThread(updateUIWithResults, context);

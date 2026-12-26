@@ -3,13 +3,13 @@
 
 #include "app/cache.h"
 #include "app/config.h"
+#include "app/helpers/formatter.h"
+#include "app/helpers/game.h"
+#include "app/helpers/vector.h"
 #include "app/injury-names.h"
 #include "app/maths.h"
 #include "app/options.h"
 #include "app/ui.h"
-#include "app/helpers/formatter.h"
-#include "app/helpers/game.h"
-#include "app/helpers/vector.h"
 #include "core/logger.h"
 #include "platform/platform.h"
 
@@ -101,8 +101,7 @@ static inline void updateWhileConnected(void) {
 	if (
 		dateTime.days != gameContext.currentDate.days ||
 		dateTime.year != gameContext.currentDate.year ||
-		dateTime.time != gameContext.currentDate.time
-	) {
+		dateTime.time != gameContext.currentDate.time) {
 		LOG_INFO("Date/time change");
 		gameContext.currentDate = dateTime;
 		ui_updateInGameDate();
@@ -171,8 +170,7 @@ static void handleConnect(void) {
 	LOG_INFO(
 		"Process opened with PID: %u (base module address of %p)",
 		processContext.pid,
-		(void*)processContext.moduleBaseAddress
-	);
+		(void *)processContext.moduleBaseAddress);
 	update();
 }
 
