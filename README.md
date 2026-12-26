@@ -31,7 +31,7 @@ deletes the file.
 - Click "My club" to list every player at the club you manage. It replaces any filters you had set, and only shows
   while a save is loaded and you have a club
 
-![Screenshot of player search](docs/player-search.png?v=1)
+![Screenshot of player search](docs/player-search.png?v=2)
 
 - See each player's chance of fulfilling his potential (the "PA chance" column)
 	- Many players are held below their PA by a hidden cap. "75% (145 PA)" means his cap is 145, and he has a 75% chance
@@ -88,7 +88,7 @@ deletes the file.
 	  in FM24's match engine better than the measured ones did. Only the Inside Forward's Jumping Reach above 10 is
 	  measured: it is worth about twice FM27's weight
 
-![Screenshot of player info](docs/player-info.png?v=1)
+![Screenshot of player info](docs/player-info.png?v=2)
 
 ### Analyse a squad
 
@@ -97,8 +97,8 @@ deletes the file.
 - Wing-backs and wide and central midfielders have no role yet, so the best XI leaves those slots empty and squad
   depth leaves those positions out
 
-![Screenshot of best XI](docs/best-xi.png?v=1)
-![Screenshot of squad depth](docs/squad-depth.png?v=1)
+![Screenshot of best XI](docs/best-xi.png?v=2)
+![Screenshot of squad depth](docs/squad-depth.png?v=2)
 
 ## Options
 
