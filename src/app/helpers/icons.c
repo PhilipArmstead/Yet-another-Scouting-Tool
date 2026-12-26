@@ -48,6 +48,17 @@ static const Icon icons[ICON_COUNT] = {
 static GskPath *glyphs[GLYPH_COUNT];
 static graphene_rect_t glyphBounds[GLYPH_COUNT];
 
+IconShape icons_getShape(const IconId id) {
+	const Icon *icon = &icons[id];
+	return (IconShape){
+		.path = glyphPaths[icon->glyph],
+		.mirrored = icon->mirrored,
+		.isEvenOdd = icon->fillRule == CAIRO_FILL_RULE_EVEN_ODD,
+		.width = icon->width,
+		.height = icon->height,
+	};
+}
+
 /**
  * Parses the icon outlines once up front so neither the draw callbacks nor the render paths that
  * build rows have to branch on them.

@@ -81,19 +81,19 @@ void platform_openProcess(ProcessContext *context) {
 		return;
 	}
 
-	PROCESSENTRY32 pe;
-	pe.dwSize = sizeof(PROCESSENTRY32);
+	PROCESSENTRY32W pe;
+	pe.dwSize = sizeof(PROCESSENTRY32W);
 
 
 	DWORD pid = 0;
 	{
-		BOOL hResult = Process32First(hSnapshot, &pe);
+		BOOL hResult = Process32FirstW(hSnapshot, &pe);
 		while (hResult) {
-			if (stricmp(pe.szExeFile, "fm.exe") == 0) {
+			if (_wcsicmp(pe.szExeFile, L"fm.exe") == 0) {
 				pid = pe.th32ProcessID;
 				break;
 			}
-			hResult = Process32Next(hSnapshot, &pe);
+			hResult = Process32NextW(hSnapshot, &pe);
 		}
 	}
 

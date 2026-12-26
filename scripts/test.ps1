@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: © 2026 Phil Armstead <philarmstead@mailbox.org>
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Builds the tests into bin\{mode}\ and runs them.
+# Usage: test.ps1 [relwithdebinfo|release|debug], defaulting to relwithdebinfo.
+
+param([string]$Mode = 'relwithdebinfo')
+
+. "$PSScriptRoot\common.ps1"
+
+$flags = Get-BuildFlags $Mode 'test.ps1'
+$outDir = Join-Path $Root "bin\$Mode"
+$objDir = Join-Path $outDir 'obj\test'
+New-Item -ItemType Directory -Force $objDir | Out-Null
+$compile = @('-std=c17') + $flags + $Warnings + $Defines + "-I$Root\src" + (Get-GtkFlags '--cflags')
+$libraries = (Get-GtkFlags '--libs') + $Libraries
+
+# Each test in tests\ and the code it covers.
+$tests = [ordered]@{
+	'ratings' = @('app\helpers\ratings.c')
+	'development' = @('app\helpers\development.c')
+	'interest' = @('app\helpers\interest.c')
+	'player-info' = @(
+		'app\player-snapshot.c', 'app\helpers\formatter.c', 'app\helpers\icons.c', 'app\helpers\ratings.c',
+		'app\ui\canvas.c', 'app\ui\player-info.c', 'core\logger.c', 'platform\windows.c'
+	)
+}
+$sources = @($tests.Keys | ForEach-Object { "$Root\tests\$_.c" }) +
+	@($tests.Values | ForEach-Object { $_ } | Sort-Object -Unique | ForEach-Object { "$Root\src\$_" })
+$null = Invoke-Compiler $sources $compile $objDir
+$resources = New-ResourceObject $objDir
+$failed = @()
+foreach ($name in $tests.Keys) {
+	$exe = Join-Path $outDir "$name-test.exe"
+	$objects = @("tests-$name.o") + @($tests[$name] | ForEach-Object { "src-$_" -replace '\\', '-' -replace '\.c$', '.o' })
+	Invoke-Native 'clang' (@($objects | ForEach-Object { Join-Path $objDir $_ }) + $resources + @('-o', $exe) + $libraries)
+	Push-Location $outDir # where the logger writes its file
+	try {
+		& $exe
+	} finally {
+		Pop-Location
+	}
+	$passed = $LASTEXITCODE -eq 0
+	Write-Output "$name $(if ($passed) { 'passed' } else { 'FAILED' })"
+	if (-not $passed) {
+		$failed += $name
+	}
+}
+if ($failed) {
+	throw "test: failed: $($failed -join ', ')"
+}

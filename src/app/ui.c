@@ -7,6 +7,7 @@
 #include "app/config.h"
 #include "app/manager.h"
 #include "app/search-handler.h"
+#include "app/version.h"
 #include "app/helpers/date.h"
 #include "app/helpers/formatter.h"
 #include "app/helpers/vector.h"

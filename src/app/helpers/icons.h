@@ -4,6 +4,7 @@
 #pragma once
 
 #include <gtk/gtk.h>
+#include <stdbool.h>
 #include <stdint.h>
 
 
@@ -17,6 +18,15 @@ typedef enum {
 	ICON_COUNT
 } IconId;
 
+typedef struct {
+	const char *path; // SVG path data
+	bool mirrored;
+	bool isEvenOdd; // fill rule
+	int16_t width;
+	int16_t height;
+} IconShape;
+
+IconShape icons_getShape(IconId id);
 void icons_init(void);
 GtkWidget *icons_new(IconId id, uint8_t quality);
 

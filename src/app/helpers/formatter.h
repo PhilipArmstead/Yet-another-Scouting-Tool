@@ -18,12 +18,10 @@
 // the writes are bounded internally, but passing anything smaller is still a stack overflow.
 #define FORMATTER_RATING_SIZE 44
 #define FORMATTER_RATING_PLAIN_SIZE 16
-#define FORMATTER_PERCENTAGE_SIZE 40
 
 void formatter_init(void);
 void formatter_printNumber(char *outString);
 void formatter_printCurrency(char *outString);
 void formatter_formatRating(float rating, char *outString);
 void formatter_formatRatingPlain(float rating, char *outString);
-void formatter_formatPercentage(float percentage, bool inverted, char *outString);
 RGB formatter_qualityColour(uint8_t value);

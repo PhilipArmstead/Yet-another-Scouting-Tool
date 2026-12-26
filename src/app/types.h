@@ -99,7 +99,7 @@ typedef enum {
 
 typedef struct {
 	GtkBuilder *builder;
-	GtkWidget *window;
+	GtkWidget *window; // NULL if the window is native
 	void *data;
 	WindowType type;
 } WindowContext;
