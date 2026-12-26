@@ -410,8 +410,9 @@ static float getAttackingMidfielderScore(const Player *player) {
 /**
  * What the player adds to the team's goal difference per match as the main target at its own corners: the difference
  * between two centre-backs in the same role, measured in FM24's match engine, of whom one goes up. Jumping Reach counts
- * from 10 and Heading mostly together with it. For a centre-back it comes on top of his Ball Playing Defender score. In
- * other positions it's an estimate, and their scores may already count part of it.
+ * from 10 and Heading mostly together with it. It comes on top of the role scores, though the Full-Back's may already
+ * count a small part of it. A later test found the same bonus for full-backs, defensive midfielders, inside forwards and
+ * strikers, at about two thirds of this size.
  */
 float getCornerTargetBonus(const Player *player) {
 	const uint8_t *attributes = player->attributes;

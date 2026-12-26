@@ -47,8 +47,9 @@ the [Steam version of Football Manager 24](https://store.steampowered.com/app/22
 - See who to send up for corners (the "Corner target" column)
 	- It's what a player adds to the team's goal difference per match as the main target at your corners. Jumping Reach
 	  above 10 matters most, and Heading mostly helps players who can also jump
-	- It was measured on centre-backs, so treat it as an estimate for everyone else. Only add it to a centre-back's
-	  rating: the other ratings may already count part of it
+	- It was measured on centre-backs. A later test found the same bonus for full-backs, defensive midfielders, inside
+	  forwards and strikers, at about two thirds of the size shown, so trust the order more than the exact numbers
+	- You can add it to a player's rating, but a Full-Back's may already count a small part of it
 	- It's for one main target: three of them won't add up to three times as much
 
 - Sort players by how good they are at taking penalties (the "Penalties" column)
