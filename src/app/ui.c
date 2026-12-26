@@ -198,6 +198,8 @@ void ui_refreshAllWindows(void) {
 			ui_renderBestElevenWindow(gameContext.windows[i]);
 		} else if (gameContext.windows[i].type == WINDOW_PLAYER_INFO) {
 			ui_renderPlayerInfoWindow(gameContext.windows[i]);
+		} else if (gameContext.windows[i].type == WINDOW_SQUAD_DEPTH) {
+			ui_renderSquadDepthWindow(gameContext.windows[i]);
 		} else if (
 			gameContext.windows[i].type == WINDOW_PLAYER_SEARCH &&
 			(gameContext.filterOptions.filterMask || gameContext.searchResults->data != NULL)
@@ -210,7 +212,7 @@ void ui_refreshAllWindows(void) {
 static bool hasPlayerWindow(void) {
 	for (uint64_t i = 0; i < vector_length(gameContext.windows); i++) {
 		const WindowType type = gameContext.windows[i].type;
-		if (type == WINDOW_BEST_XI || type == WINDOW_PLAYER_INFO) {
+		if (type == WINDOW_BEST_XI || type == WINDOW_PLAYER_INFO || type == WINDOW_SQUAD_DEPTH) {
 			return true;
 		}
 	}
@@ -225,12 +227,14 @@ static void renderPlayerWindows(const PlayerLookup *lookup) {
 			ui_rebindBestElevenWindow(gameContext.windows[i], lookup);
 		} else if (gameContext.windows[i].type == WINDOW_PLAYER_INFO) {
 			ui_rebindPlayerInfoWindow(gameContext.windows[i], lookup);
+		} else if (gameContext.windows[i].type == WINDOW_SQUAD_DEPTH) {
+			ui_rebindSquadDepthWindow(gameContext.windows[i], lookup);
 		}
 	}
 }
 
 /**
- * Called when the player cache is replaced. Both window types own a snapshot of the players they
+ * Called when the player cache is replaced. Every one of these windows owns a snapshot of the players they
  * were opened with, so each one is re-matched to the new buffer by uid — anyone still in the cache
  * picks up their latest data, anyone who has gone keeps the data we last saw — and then re-rendered.
  * The uid lookup costs a pass over the cache, so it is built once and shared.

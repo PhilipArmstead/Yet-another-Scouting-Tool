@@ -4,13 +4,10 @@
 #define MOCKS_MODE
 
 #include "app/entities.h"
-#include "app/helpers/formatter.h"
-#include "app/helpers/icons.h"
 #include "app/helpers/ratings.h"
-#include "app/helpers/vector.h"
 #include "app/mocks.h"
 #include "app/ui.h"
-#include "app/ui/canvas.h"
+#include "window-test.h"
 
 #include <commctrl.h>
 #include <stdio.h>
@@ -18,106 +15,12 @@
 #include <windows.h>
 
 
-#define CHECK(condition)                                      \
-	do {                                                        \
-		if (!(condition)) {                                       \
-			fprintf(stderr, "line %d: %s\n", __LINE__, #condition); \
-			++failures;                                             \
-		}                                                         \
-	} while (0)
-
-GameContext gameContext = {0};
-static int failures = 0;
-
-typedef struct {
-	int width;
-	int height;
-	uint32_t *pixels; // 0x00RRGGBB
-	HBITMAP bitmap;
-	HDC dc;
-} Picture;
-
-// Draws the window as it would look on screen, wherever it is and whatever covers it
-static Picture takePicture(HWND window) {
-	RECT client;
-	GetClientRect(window, &client);
-	Picture picture = {.width = client.right, .height = client.bottom, .dc = CreateCompatibleDC(NULL)};
-	const BITMAPINFO info = {
-		.bmiHeader = {
-			.biSize = sizeof(BITMAPINFOHEADER),
-			.biWidth = picture.width,
-			.biHeight = -picture.height,
-			.biPlanes = 1,
-			.biBitCount = 32,
-		},
-	};
-	void *bits = NULL;
-	picture.bitmap = CreateDIBSection(picture.dc, &info, DIB_RGB_COLORS, &bits, NULL, 0);
-	picture.pixels = bits;
-	SelectObject(picture.dc, picture.bitmap);
-	SendMessageW(window, WM_PRINTCLIENT, (WPARAM)picture.dc, PRF_CLIENT);
-	// WM_PRINT would draw the edit too, but offset by the window's frame
-	HWND edit = FindWindowExW(window, NULL, L"EDIT", NULL);
-	RECT place;
-	GetWindowRect(edit, &place);
-	MapWindowPoints(NULL, window, (POINT *)&place, 2);
-	SetViewportOrgEx(picture.dc, place.left, place.top, NULL);
-	SendMessageW(edit, WM_PRINTCLIENT, (WPARAM)picture.dc, PRF_CLIENT | PRF_ERASEBKGND);
-	GdiFlush();
-	return picture;
-}
-
-static void freePicture(const Picture *picture) {
-	DeleteDC(picture->dc);
-	DeleteObject(picture->bitmap);
-}
-
-static int countPixels(const Picture *picture, const Colour colour) {
-	int count = 0;
-	for (int i = 0; i < picture->width * picture->height; ++i) {
-		count += (picture->pixels[i] & 0xffffff) == colour >> 8;
-	}
-	return count;
-}
-
-// Given a directory, the test leaves its pictures there to be looked at
-static void savePicture(const Picture *picture, const char *directory, const char *name) {
-	if (directory == NULL) {
-		return;
-	}
-	char path[MAX_PATH];
-	snprintf(path, sizeof(path), "%s/%s.bmp", directory, name);
-	FILE *file = fopen(path, "wb");
-	if (file == NULL) {
-		return;
-	}
-	const DWORD size = (DWORD)(picture->width * picture->height) * 4;
-	const BITMAPINFOHEADER info = {sizeof(info), picture->width, -picture->height, 1, 32, BI_RGB, size, 0, 0, 0, 0};
-	const DWORD offset = sizeof(BITMAPFILEHEADER) + sizeof(info);
-	const BITMAPFILEHEADER header = {.bfType = 0x4D42, .bfSize = offset + size, .bfOffBits = offset};
-	fwrite(&header, sizeof(header), 1, file);
-	fwrite(&info, sizeof(info), 1, file);
-	fwrite(picture->pixels, size, 1, file);
-	fclose(file);
-}
-
 static HWND openWindowFor(Player player) {
 	player.height = 185;
 	player.weight = 78;
 	getSortedRoleRatings(&player);
 	ui_createPlayerInfoWindow(&player);
-	HWND window = NULL;
-	while ((window = FindWindowExW(NULL, window, L"YastPlayerInfo", NULL)) != NULL) {
-		if (GetWindowThreadProcessId(window, NULL) == GetCurrentThreadId()) {
-			return window;
-		}
-	}
-	return NULL;
-}
-
-static void setTheme(const bool isDark) {
-	gameContext.options.darkMode = isDark;
-	formatter_init();
+	return getNewestWindow()->handle;
 }
 
 int main(const int argc, char **argv) {
@@ -151,7 +54,7 @@ int main(const int argc, char **argv) {
 	const Palette *palette = canvas_getPalette();
 	Picture picture = takePicture(window);
 	savePicture(&picture, directory, "light");
-	CHECK(countPixels(&picture, palette->background) > picture.width * picture.height / 2);
+	CHECK(countPixels(&picture, palette->card) > picture.width * picture.height / 2);
 	CHECK(countPixels(&picture, palette->attributeHigh) > 1000);
 	CHECK(countPixels(&picture, palette->attributeMid) > 1000);
 	CHECK(countPixels(&picture, palette->rule) > 500);
@@ -196,7 +99,7 @@ int main(const int argc, char **argv) {
 	window = openWindowFor(PLAYER_JEFF);
 	picture = takePicture(window);
 	savePicture(&picture, directory, "dark");
-	CHECK(countPixels(&picture, palette->background) > picture.width * picture.height / 2);
+	CHECK(countPixels(&picture, palette->card) > picture.width * picture.height / 2);
 	CHECK(countPixels(&picture, palette->learnerFill) > 500);
 	CHECK(countPixels(&picture, palette->prospectFill) > 500);
 	freePicture(&picture);

@@ -25,3 +25,4 @@ void formatter_printCurrency(char *outString);
 void formatter_formatRating(float rating, char *outString);
 void formatter_formatRatingPlain(float rating, char *outString);
 RGB formatter_qualityColour(uint8_t value);
+RGB formatter_ratingColour(float rating);

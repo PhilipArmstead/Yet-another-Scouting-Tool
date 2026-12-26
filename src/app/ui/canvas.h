@@ -25,7 +25,10 @@ typedef struct {
 
 typedef enum {
 	TEXT_BODY,
+	TEXT_BODY_SEMI_BOLD,
 	TEXT_BODY_STRONG,
+	TEXT_TOGGLE,
+	TEXT_NAME,
 	TEXT_CAPTION, // spaced out, for headings in capitals
 	TEXT_VITAL,
 	TEXT_HEADING,
@@ -46,7 +49,14 @@ typedef enum {
 
 /** The colours of layouts/styles-{light,dark}.css that native windows use. */
 typedef struct {
-	Colour background;
+	Colour page;
+	Colour card;
+	Colour cardBorder;
+	Colour header;
+	Colour columnHeading;
+	Colour rowBorder;
+	Colour rowHover;
+	Colour link;
 	Colour text;
 	Colour title;
 	Colour label;

@@ -1,0 +1,59 @@
+// SPDX-FileCopyrightText: © 2026 Phil Armstead <philarmstead@mailbox.org>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+#include "app/types.h"
+
+#include <windows.h>
+
+
+typedef struct NativeWindow NativeWindow;
+
+/** What sets one kind of window apart. All but `draw` and `destroy` may be NULL. */
+typedef struct {
+	/**
+	 * Draws the content for a window `width` wide, and sets the window's contentWidth and
+	 * contentHeight. Also called outside canvas_begin(), just to set them.
+	 */
+	void (*draw)(NativeWindow *window, float width);
+	/** Moves the window's controls to suit its size, scale and scroll. */
+	void (*arrange)(NativeWindow *window);
+	/** @returns whether it handled the message, with the answer in `result` */
+	bool (*handleMessage)(NativeWindow *window, UINT message, WPARAM wParam, LPARAM lParam, LRESULT *result);
+	/** Frees the window's memory, `window` included. */
+	void (*destroy)(NativeWindow *window);
+	float maxHeight; // that it opens with, or 0 for as tall as the screen
+	bool isPage;		 // whether the background is the page's rather than a card's
+} NativeWindowType;
+
+/**
+ * A top-level window that scrolls and draws itself with the canvas. Goes first in the struct of each
+ * kind of window, which is also what WindowContext.data points to. Sizes are in canvas units.
+ */
+struct NativeWindow {
+	const NativeWindowType *type;
+	HWND handle;
+	UINT dpi;
+	float contentWidth; // the narrowest the content fits in
+	float contentHeight;
+	float scroll;
+};
+
+/** Creates the window without showing it. On failure `window` is still the caller's to free. */
+bool nativeWindow_create(NativeWindow *window, const NativeWindowType *type);
+/** Adds the window to the app's list, fits it to its content and shows it. */
+void nativeWindow_open(NativeWindow *window, WindowType type);
+/** Call this after the data or the palette changes. */
+void nativeWindow_refresh(NativeWindow *window);
+
+int nativeWindow_toPixels(const NativeWindow *window, float dips);
+float nativeWindow_toDips(const NativeWindow *window, int pixels);
+
+/**
+ * Handles the keys that work the same whichever of the window's controls has the focus. The controls
+ * pass theirs here.
+ *
+ * @returns whether it was one of them
+ */
+bool nativeWindow_handleKey(HWND window, WPARAM key);

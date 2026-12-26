@@ -2,35 +2,44 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "app/entities.h"
-#include "app/player.h"
-#include "app/ui.h"
 #include "app/helpers/formatter.h"
 #include "app/helpers/ratings.h"
 #include "app/helpers/vector.h"
+#include "app/player.h"
+#include "app/ui.h"
+#include "app/ui/canvas.h"
+#include "app/ui/native-window.h"
+#include "app/ui/toggle.h"
+#include "core/logger.h"
 #include "types/position-code-names.h"
 
+#include <stdio.h>
 #include <stdlib.h>
+#include <windowsx.h>
 
 
-/** A player eligible for one position grid, paired with their rating for that exact position. */
-typedef struct {
-	const Player *player;
-	float rating;
-} DepthRow;
-
-/** Rating-descending. Ties break on uid so equal ratings keep a stable order between renders. */
-static int compareDepthRows(const void *a, const void *b) {
-	const DepthRow *rowA = a;
-	const DepthRow *rowB = b;
-	if (rowA->rating != rowB->rating) {
-		return rowA->rating < rowB->rating ? 1 : -1;
-	}
-
-	return rowA->player->uid < rowB->player->uid ? -1 : rowA->player->uid > rowB->player->uid;
-}
+#define MARGIN 30.f
+#define TOGGLES_TOP 116.f
+#define TOGGLE_GAP 6.f
+#define CARDS_TOP 158.f
+#define CARDS_MARGIN 62.f
+#define CARD_GAP_X 22.f
+#define CARD_GAP_Y 26.f
+#define CARDS_BOTTOM_MARGIN 56.f
+#define COLUMN_COUNT 3
+#define CARD_PADDING 13.f // with the border
+#define CARD_HEADING_HEIGHT 39.f
+#define CARD_COLUMNS_HEIGHT 39.f
+#define ROW_HEIGHT 43.f
+#define MIN_NAME_WIDTH 150.f
+#define MAX_NAME_WIDTH 210.f // longer ones end in "..."
+#define AGE_WIDTH 55.f
+#define RATING_WIDTH 70.f
+#define MAX_ROWS 20
+#define NO_ROW (-1)
 
 /**
- * The positions the window offers, in display order. Drives the toggles and the depth grids. Positions with
+ * The positions the window offers, in display order. Drives the toggles and the cards. Positions with
  * no role in getRatingForPosition() are left out.
  */
 static const uint8_t positionFilters[] = {
@@ -45,248 +54,347 @@ static const uint8_t positionFilters[] = {
 	POSITION_CODE_ST,
 };
 
-static void onFilterChange(GObject *object, gpointer userData);
-static void onPlayerRowClicked(
-	const GtkGestureClick *gesture,
-	int clickCount,
-	double x,
-	double y,
-	const Player *player
-);
-static void renderSquadDepthGrids(WindowContext context);
+#define POSITION_COUNT (sizeof(positionFilters) / sizeof(*positionFilters))
 
-void ui_createSquadDepthWindow(void) {
+/** A player eligible for one position, paired with their rating for that exact position. */
+typedef struct {
+	const Player *player;
+	float rating;
+} DepthRow;
+
+typedef struct {
+	NativeWindow window;
 	// The window works from its own copy of the results: the indices point into a buffer the cache
 	// is free to replace, and the players themselves are re-matched by uid after every publish.
-	const SharedPointer *results = gameContext.searchResults;
-	const uint32_t *playerIds = results != NULL ? results->data : NULL;
-	PlayerSnapshot *snapshot = playerSnapshot_create(playerIds, playerIds != NULL ? vector_length(playerIds) : 0);
-	if (snapshot == NULL) {
+	PlayerSnapshot *snapshot;
+	HWND toggles[POSITION_COUNT];
+	DepthRow rows[POSITION_COUNT][MAX_ROWS]; // best first
+	uint8_t rowCounts[POSITION_COUNT];
+	float nameWidth;
+	int hoveredRow; // see findRow()
+} SquadDepth;
+
+/** Rating-descending. Ties break on uid so equal ratings keep a stable order between renders. */
+static int compareDepthRows(const void *a, const void *b) {
+	const DepthRow *rowA = a;
+	const DepthRow *rowB = b;
+	if (rowA->rating != rowB->rating) {
+		return rowA->rating < rowB->rating ? 1 : -1;
+	}
+
+	return rowA->player->uid < rowB->player->uid ? -1 : rowA->player->uid > rowB->player->uid;
+}
+
+static void getName(const Player *player, char *out, const size_t size) {
+	if (player->commonName[0] == '\0') {
+		snprintf(out, size, "%s %s", player->forename, player->surname);
+	} else {
+		snprintf(out, size, "%s", player->commonName);
+	}
+}
+
+/** Picks and sorts every position's players, so that drawing and filtering don't have to. */
+static void updateRows(SquadDepth *depth) {
+	const PlayerSnapshot *snapshot = depth->snapshot;
+	for (uint32_t i = 0; i < snapshot->count; ++i) {
+		snapshot->players[i].age = player_getAge(snapshot->players[i].dateOfBirth);
+	}
+
+	memset(depth->rowCounts, 0, sizeof(depth->rowCounts));
+	depth->nameWidth = MIN_NAME_WIDTH;
+	if (snapshot->count == 0) {
+		return;
+	}
+	// One scratch buffer shared by every position: none can hold more than the whole snapshot.
+	DepthRow *candidates = malloc(snapshot->count * sizeof(DepthRow));
+	if (candidates == NULL) {
+		LOG_ERROR("Failed to allocate memory for %u squad depth rows", snapshot->count);
 		return;
 	}
 
-	const WindowContext context = openWindow("squad-depth", "window:squad-depth", WINDOW_BEST_XI, snapshot);
-	g_object_set_data_full(G_OBJECT(context.window), "squad-depth:players", snapshot, playerSnapshot_free);
-
-	WindowContext *cbContext = g_new(WindowContext, 1);
-	*cbContext = context; // copy the two pointers
-	g_object_set_data_full(G_OBJECT(context.window), "squad-depth:context", cbContext, g_free);
-
-	GtkBuilder *b = context.builder;
-	GtkBox *filterBox = GTK_BOX(gtk_builder_get_object(b, "box:filter-list"));
-	for (uint32_t i = 0; i < G_N_ELEMENTS(positionFilters); ++i) {
-		GtkWidget *label = gtk_label_new(positionCodeNames[positionFilters[i]]);
-		gtk_widget_set_hexpand(label, true);
-
-		GtkCheckButton *checkbox = GTK_CHECK_BUTTON(gtk_check_button_new());
-		gtk_check_button_set_child(checkbox, label);
-		gtk_widget_add_css_class(GTK_WIDGET(checkbox), "position-toggle");
-		// Activate before connecting, so the initial state does not trigger a redundant render.
-		gtk_check_button_set_active(checkbox, true);
-		g_signal_connect(checkbox, "toggled", G_CALLBACK(onFilterChange), cbContext);
-
-		gtk_box_append(filterBox, GTK_WIDGET(checkbox));
-	}
-
-	ui_renderSquadDepthWindow(context);
-	ui_presentWindow(context);
-}
-
-void ui_renderSquadDepthWindow(const WindowContext context) {
-	const PlayerSnapshot *snapshot = context.data;
-	Player *players = snapshot != NULL ? snapshot->players : NULL;
-	const uint32_t playerCount = snapshot != NULL ? snapshot->count : 0;
-	for (uint32_t i = 0; i < playerCount; ++i) {
-		players[i].age = player_getAge(players[i].dateOfBirth);
-	}
-
-	renderSquadDepthGrids(context);
-}
-
-/**
- * The snapshot's players are re-matched to the new cache by uid, so the window keeps showing the
- * players with their latest data. Re-rendering also rebuilds the rows, which is what keeps the
- * click gestures pointing at live entries.
- */
-void ui_rebindSquadDepthWindow(const WindowContext context, const PlayerLookup *lookup) {
-	playerSnapshot_refresh(context.data, lookup);
-	renderSquadDepthGrids(context);
-}
-
-static void onFilterChange(GObject *object, gpointer userData) {
-	(void)object;
-	renderSquadDepthGrids(*(const WindowContext*)userData);
-}
-
-/**
- * The snapshot owns the player, and re-rendering rebuilds every row, so the pointer handed to the
- * gesture is always the live entry. Player Info takes its own copy, so it outlives this window.
- */
-static void onPlayerRowClicked(
-	const GtkGestureClick *gesture,
-	const int clickCount,
-	const double x,
-	const double y,
-	const Player *player
-) {
-	(void)gesture;
-	(void)x;
-	(void)y;
-
-	if (player != NULL && clickCount == 2) {
-		ui_createPlayerInfoWindow(player);
-	}
-}
-
-static void renderSquadDepthGrids(const WindowContext context) {
-	GtkBuilder *b = context.builder;
-	GtkGrid *grid = GTK_GRID(gtk_builder_get_object(b, "grid:squad-positions"));
-
-	{
-		GtkWidget *gridWidget = GTK_WIDGET(grid);
-		GtkWidget *child;
-		while ((child = gtk_widget_get_first_child(gridWidget)) != NULL) {
-			gtk_widget_unparent(child);
-		}
-	}
-
-	// The toggles were appended in positionFilters[] order, so a sibling walk stays in lockstep
-	// with the table and avoids a per-render builder lookup.
-	GtkWidget *checkbox = gtk_widget_get_first_child(GTK_WIDGET(gtk_builder_get_object(b, "box:filter-list")));
-
-	const PlayerSnapshot *snapshot = context.data;
-	const uint32_t playerCount = snapshot != NULL ? snapshot->count : 0;
-	// One scratch buffer shared by every grid: no position can hold more than the whole snapshot.
-	DepthRow *depthRows = playerCount > 0 ? g_new(DepthRow, playerCount) : NULL;
-
-	int32_t row = 0;
-	int32_t column = 0;
-	for (uint32_t i = 0; i < G_N_ELEMENTS(positionFilters) && checkbox != NULL; ++i) {
-		const bool isActive = gtk_check_button_get_active(GTK_CHECK_BUTTON(checkbox));
-		checkbox = gtk_widget_get_next_sibling(checkbox);
-		if (!isActive) {
-			continue;
-		}
-
-		GtkWidget *depthBoxWidget = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-		GtkBox *depthBox = GTK_BOX(depthBoxWidget);
-		gtk_widget_set_halign(depthBoxWidget, GTK_ALIGN_CENTER);
-		gtk_widget_add_css_class(depthBoxWidget, "squad-depth-box");
-
-		GtkWidget *positionLabel = gtk_label_new(positionCodeNames[positionFilters[i]]);
-		gtk_widget_add_css_class(positionLabel, "squad-depth-heading");
-		gtk_widget_set_halign(positionLabel, GTK_ALIGN_START);
-		gtk_widget_set_margin_start(positionLabel, 12);
-		gtk_widget_set_margin_end(positionLabel, 12);
-		gtk_widget_set_margin_top(positionLabel, 10);
-		gtk_widget_set_margin_bottom(positionLabel, 10);
-
-		GtkWidget *separator1 = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-		gtk_widget_add_css_class(separator1, "card-separator");
-
-		GtkWidget *tableHeaderBoxWidget = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-		GtkBox *tableHeaderBox = GTK_BOX(tableHeaderBoxWidget);
-		gtk_widget_add_css_class(tableHeaderBoxWidget, "table-header");
-		gtk_widget_set_size_request(tableHeaderBoxWidget, -1, 38);
-
-		GtkWidget *headerNameLabel = gtk_label_new("NAME");
-		gtk_widget_set_hexpand(headerNameLabel, true);
-		gtk_label_set_xalign(GTK_LABEL(headerNameLabel), 0.f);
-		gtk_widget_set_margin_start(headerNameLabel, 12);
-		gtk_widget_set_size_request(headerNameLabel, 150, -1);
-		gtk_widget_add_css_class(headerNameLabel, "squad-depth-column-heading");
-		GtkWidget *ageNameLabel = gtk_label_new("AGE");
-		gtk_label_set_xalign(GTK_LABEL(ageNameLabel), 0.5f);
-		gtk_widget_add_css_class(ageNameLabel, "squad-depth-column-heading");
-		gtk_widget_set_size_request(ageNameLabel, 55, -1);
-		GtkWidget *ratingNameLabel = gtk_label_new("RTG.");
-		gtk_label_set_xalign(GTK_LABEL(ratingNameLabel), 1.f);
-		gtk_widget_set_margin_end(ratingNameLabel, 12);
-		gtk_widget_set_size_request(ratingNameLabel, 70, -1);
-		gtk_widget_add_css_class(ratingNameLabel, "squad-depth-column-heading");
-
-		gtk_box_append(depthBox, positionLabel);
-		gtk_box_append(depthBox, separator1);
-		gtk_box_append(depthBox, tableHeaderBoxWidget);
-		gtk_box_append(tableHeaderBox, headerNameLabel);
-		gtk_box_append(tableHeaderBox, ageNameLabel);
-		gtk_box_append(tableHeaderBox, ratingNameLabel);
-
-		uint32_t depthCount = 0;
-		for (uint32_t j = 0; j < playerCount; ++j) {
+	for (uint8_t i = 0; i < POSITION_COUNT; ++i) {
+		uint32_t count = 0;
+		for (uint32_t j = 0; j < snapshot->count; ++j) {
 			const Player *player = &snapshot->players[j];
 			if (player->positions[positionFilters[i]] < MINIMUM_POSITIONAL_PROFICIENCY) {
 				continue;
 			}
-
-			depthRows[depthCount].player = player;
-			depthRows[depthCount].rating = getRatingForPosition(player, positionFilters[i]);
-			++depthCount;
+			candidates[count++] = (DepthRow){player, getRatingForPosition(player, positionFilters[i])};
 		}
-		// Guards the 0/1 cases, where depthRows may legitimately be NULL.
-		if (depthCount > 1) {
-			qsort(depthRows, depthCount, sizeof(*depthRows), compareDepthRows);
+		qsort(candidates, count, sizeof(*candidates), compareDepthRows);
+
+		depth->rowCounts[i] = (uint8_t)min(count, MAX_ROWS);
+		for (uint8_t j = 0; j < depth->rowCounts[i]; ++j) {
+			depth->rows[i][j] = candidates[j];
+			char name[PERSON_FORENAME_LENGTH + PERSON_SURNAME_LENGTH + 2];
+			getName(candidates[j].player, name, sizeof(name));
+			depth->nameWidth = fmaxf(depth->nameWidth, canvas_measureText(TEXT_NAME, name));
 		}
+	}
+	depth->nameWidth = fminf(depth->nameWidth, MAX_NAME_WIDTH);
+	free(candidates);
+}
 
-		#define SQUAD_DEPTH_MAX_ROWS 20
-		const uint8_t maxRows = depthCount > SQUAD_DEPTH_MAX_ROWS ? SQUAD_DEPTH_MAX_ROWS : (uint8_t)depthCount;
-		for (uint32_t j = 0; j < maxRows; ++j) {
-			const Player *player = depthRows[j].player;
+/** Where a shown position's card goes. The cards beside each other are as tall as the tallest of them. */
+typedef struct {
+	Box box;
+	uint8_t position; // into positionFilters
+} Card;
 
-			GtkWidget *playerRowBoxWidget = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-			GtkBox *playerRowBox = GTK_BOX(playerRowBoxWidget);
-			gtk_widget_set_size_request(playerRowBoxWidget, -1, 43);
-			gtk_widget_add_css_class(playerRowBoxWidget, "player-row");
-
-			GtkGesture *gesture = gtk_gesture_click_new();
-			gtk_widget_add_controller(playerRowBoxWidget, GTK_EVENT_CONTROLLER(gesture));
-			g_signal_connect(gesture, "pressed", G_CALLBACK(onPlayerRowClicked), (gpointer)player);
-
-			GtkWidget *nameLabel = gtk_label_new("");
-			if (player->commonName[0] == '\0') {
-				char buffer[PERSON_FORENAME_LENGTH + PERSON_SURNAME_LENGTH + 2];
-				snprintf(buffer, sizeof(buffer), "%s %s", player->forename, player->surname);
-				gtk_label_set_text(GTK_LABEL(nameLabel), buffer);
-			} else {
-				gtk_label_set_text(GTK_LABEL(nameLabel), player->commonName);
-			}
-			gtk_label_set_xalign(GTK_LABEL(nameLabel), 0.f);
-			gtk_widget_set_hexpand(nameLabel, true);
-			gtk_widget_set_margin_start(nameLabel, 12);
-			gtk_widget_add_css_class(nameLabel, "name-label");
-			gtk_widget_set_size_request(nameLabel, 150, -1);
-
-			char ageText[8];
-			snprintf(ageText, sizeof(ageText), "%u", player->age);
-			GtkWidget *ageLabel = gtk_label_new(ageText);
-			gtk_label_set_xalign(GTK_LABEL(ageLabel), 0.5f);
-			gtk_widget_add_css_class(ageLabel, "age-label");
-			gtk_widget_set_size_request(ageLabel, 55, -1);
-
-			char ratingText[FORMATTER_RATING_SIZE];
-			formatter_formatRating(depthRows[j].rating, ratingText);
-			GtkWidget *ratingLabel = gtk_label_new("");
-			gtk_label_set_markup(GTK_LABEL(ratingLabel), ratingText);
-			gtk_label_set_xalign(GTK_LABEL(ratingLabel), 1.f);
-			gtk_widget_set_margin_end(ratingLabel, 12);
-			gtk_widget_add_css_class(ratingLabel, "rating-label");
-			gtk_widget_set_size_request(ratingLabel, 70, -1);
-
-			gtk_box_append(playerRowBox, nameLabel);
-			gtk_box_append(playerRowBox, ageLabel);
-			gtk_box_append(playerRowBox, ratingLabel);
-			gtk_box_append(depthBox, playerRowBoxWidget);
-		}
-
-		gtk_grid_attach(grid, depthBoxWidget, column, row, 1, 1);
-
-		if (column == 2) {
-			column = 0;
-			row++;
-		} else {
-			++column;
+/** @returns how many cards it wrote to `cards` */
+static uint8_t layOutCards(const SquadDepth *depth, const float width, Card cards[POSITION_COUNT]) {
+	uint8_t count = 0;
+	for (uint8_t i = 0; i < POSITION_COUNT; ++i) {
+		if (toggle_isChecked(depth->toggles[i])) {
+			cards[count++].position = i;
 		}
 	}
 
-	g_free(depthRows);
+	const float cardWidth = CARD_PADDING * 2.f + depth->nameWidth + AGE_WIDTH + RATING_WIDTH;
+	const uint8_t columnCount = min(count, COLUMN_COUNT);
+	const float cardsWidth = cardWidth * columnCount + CARD_GAP_X * (float)(columnCount - 1);
+	// Each column gets an equal share of the spare room, with its cards in the middle
+	const float spare = columnCount > 0 ? fmaxf(0.f, width - CARDS_MARGIN * 2.f - cardsWidth) / columnCount : 0.f;
+	float top = CARDS_TOP;
+	for (uint8_t i = 0; i < count; i += COLUMN_COUNT) {
+		uint8_t rowCount = 0;
+		const uint8_t end = (uint8_t)min(i + COLUMN_COUNT, count);
+		for (uint8_t j = i; j < end; ++j) {
+			rowCount = max(rowCount, depth->rowCounts[cards[j].position]);
+		}
+		const float bottom = top + CARD_HEADING_HEIGHT + CARD_COLUMNS_HEIGHT + ROW_HEIGHT * rowCount + 2.f;
+		for (uint8_t j = i; j < end; ++j) {
+			const float left = floorf(CARDS_MARGIN + spare * .5f + (cardWidth + CARD_GAP_X + spare) * (float)(j - i));
+			cards[j].box = (Box){left, top, left + cardWidth, bottom};
+		}
+		top = bottom + CARD_GAP_Y;
+	}
+	return count;
+}
+
+static Box getRowBox(const Card *card, const uint8_t row) {
+	const float top = card->box.top + 1.f + CARD_HEADING_HEIGHT + CARD_COLUMNS_HEIGHT + ROW_HEIGHT * row;
+	return (Box){card->box.left + 1.f, top, card->box.right - 1.f, top + ROW_HEIGHT};
+}
+
+/** Draws a line of a card's table, with its three texts in the table's columns. */
+static void drawColumns(
+	const SquadDepth *depth,
+	const Box box,
+	const TextStyle styles[3],
+	const char *const texts[3],
+	const Colour colours[3]) {
+	const float nameLeft = box.left + CARD_PADDING - 1.f;
+	const float ageLeft = nameLeft + depth->nameWidth;
+	const float ratingLeft = ageLeft + AGE_WIDTH;
+	const Box name = {nameLeft, box.top, ageLeft, box.bottom};
+	const Box age = {ageLeft, box.top, ratingLeft, box.bottom};
+	const Box rating = {ratingLeft, box.top, ratingLeft + RATING_WIDTH, box.bottom};
+	canvas_drawText(styles[0], texts[0], name, ALIGN_LEFT, colours[0]);
+	canvas_drawText(styles[1], texts[1], age, ALIGN_CENTRE, colours[1]);
+	canvas_drawText(styles[2], texts[2], rating, ALIGN_RIGHT, colours[2]);
+}
+
+static void drawCard(const SquadDepth *depth, const Card *card) {
+	const Palette *palette = canvas_getPalette();
+	const Box *box = &card->box;
+	canvas_fillBox(*box, 6.f, palette->card);
+
+	const float left = box->left + 1.f;
+	const float right = box->right - 1.f;
+	const float columnsTop = box->top + 1.f + CARD_HEADING_HEIGHT;
+	canvas_drawText(
+		TEXT_BODY_STRONG,
+		positionCodeNames[positionFilters[card->position]],
+		(Box){box->left + CARD_PADDING, box->top + 1.f, right, columnsTop - 1.f},
+		ALIGN_LEFT,
+		palette->title);
+
+	const Box columns = {left, columnsTop, right, columnsTop + CARD_COLUMNS_HEIGHT};
+	canvas_fillBox(columns, 0.f, palette->header);
+	canvas_fillBox((Box){left, columnsTop - 1.f, right, columnsTop}, 0.f, palette->rowBorder);
+	drawColumns(
+		depth,
+		columns,
+		(const TextStyle[]){TEXT_BODY_SEMI_BOLD, TEXT_BODY_SEMI_BOLD, TEXT_BODY_SEMI_BOLD},
+		(const char *const[]){"NAME", "AGE", "RTG."},
+		(const Colour[]){palette->columnHeading, palette->columnHeading, palette->columnHeading});
+
+	for (uint8_t i = 0; i < depth->rowCounts[card->position]; ++i) {
+		const DepthRow *row = &depth->rows[card->position][i];
+		const Box rowBox = getRowBox(card, i);
+		if (depth->hoveredRow == card->position * MAX_ROWS + i) {
+			canvas_fillBox(rowBox, 0.f, palette->rowHover);
+		}
+		canvas_fillBox((Box){rowBox.left, rowBox.top, rowBox.right, rowBox.top + 1.f}, 0.f, palette->rowBorder);
+
+		char name[PERSON_FORENAME_LENGTH + PERSON_SURNAME_LENGTH + 2];
+		char age[8];
+		char rating[FORMATTER_RATING_PLAIN_SIZE];
+		getName(row->player, name, sizeof(name));
+		snprintf(age, sizeof(age), "%u", row->player->age);
+		formatter_formatRatingPlain(row->rating, rating);
+		drawColumns(
+			depth,
+			rowBox,
+			(const TextStyle[]){TEXT_NAME, TEXT_BODY, TEXT_BODY_SEMI_BOLD},
+			(const char *const[]){name, age, rating},
+			(const Colour[]){palette->text, palette->separator, canvas_toColour(formatter_ratingColour(row->rating))});
+	}
+	canvas_strokeBox(*box, 6.f, palette->cardBorder);
+}
+
+static void draw(NativeWindow *window, const float width) {
+	const SquadDepth *depth = (const SquadDepth *)window;
+	const Palette *palette = canvas_getPalette();
+	canvas_drawText(TEXT_TITLE, "Squad Depth", (Box){MARGIN, 26.f, width, 62.f}, ALIGN_LEFT, palette->title);
+	canvas_drawText(TEXT_BODY_STRONG, "FILTERS", (Box){MARGIN, 80.f, width, 97.f}, ALIGN_LEFT, palette->text);
+
+	Card cards[POSITION_COUNT];
+	const uint8_t count = layOutCards(depth, width, cards);
+	for (uint8_t i = 0; i < count; ++i) {
+		drawCard(depth, &cards[i]);
+	}
+
+	// The width of all three columns, so that switching positions off doesn't make the window jump
+	const float cardWidth = CARD_PADDING * 2.f + depth->nameWidth + AGE_WIDTH + RATING_WIDTH;
+	window->contentWidth = CARDS_MARGIN * 2.f + cardWidth * COLUMN_COUNT + CARD_GAP_X * (COLUMN_COUNT - 1);
+	window->contentHeight = (count > 0 ? cards[count - 1].box.bottom : CARDS_TOP) + CARDS_BOTTOM_MARGIN;
+}
+
+/** @returns the row under a point in the window: its position times MAX_ROWS plus its index, or NO_ROW */
+static int findRow(const SquadDepth *depth, const int x, const int y) {
+	RECT client;
+	GetClientRect(depth->window.handle, &client);
+	const float left = nativeWindow_toDips(&depth->window, x);
+	const float top = nativeWindow_toDips(&depth->window, y) + depth->window.scroll;
+	Card cards[POSITION_COUNT];
+	const uint8_t count = layOutCards(depth, nativeWindow_toDips(&depth->window, client.right), cards);
+	for (uint8_t i = 0; i < count; ++i) {
+		const Box first = getRowBox(&cards[i], 0);
+		if (left < first.left || left >= first.right || top < first.top) {
+			continue;
+		}
+		const int row = (int)((top - first.top) / ROW_HEIGHT);
+		if (row < depth->rowCounts[cards[i].position]) {
+			return cards[i].position * MAX_ROWS + row;
+		}
+	}
+	return NO_ROW;
+}
+
+static void arrange(NativeWindow *window) {
+	SquadDepth *depth = (SquadDepth *)window;
+	HDWP places = BeginDeferWindowPos(POSITION_COUNT);
+	for (uint8_t i = 0; i < POSITION_COUNT && places != NULL; ++i) {
+		places = DeferWindowPos(
+			places,
+			depth->toggles[i],
+			NULL,
+			nativeWindow_toPixels(window, MARGIN + (TOGGLE_WIDTH + TOGGLE_GAP) * i),
+			nativeWindow_toPixels(window, TOGGLES_TOP - window->scroll),
+			nativeWindow_toPixels(window, TOGGLE_WIDTH),
+			nativeWindow_toPixels(window, TOGGLE_HEIGHT),
+			SWP_NOZORDER | SWP_NOACTIVATE);
+	}
+	if (places != NULL) {
+		EndDeferWindowPos(places);
+	}
+
+	if (depth->hoveredRow != NO_ROW) { // the rows may have scrolled away from under the mouse
+		POINT mouse;
+		GetCursorPos(&mouse);
+		ScreenToClient(window->handle, &mouse);
+		depth->hoveredRow = findRow(depth, mouse.x, mouse.y);
+	}
+}
+
+static void setHoveredRow(SquadDepth *depth, const int row) {
+	if (depth->hoveredRow != row) {
+		depth->hoveredRow = row;
+		InvalidateRect(depth->window.handle, NULL, FALSE);
+	}
+}
+
+static bool handleMessage(
+	NativeWindow *window,
+	const UINT message,
+	const WPARAM wParam,
+	const LPARAM lParam,
+	LRESULT *result) {
+	SquadDepth *depth = (SquadDepth *)window;
+	(void)result;
+	switch (message) {
+		case WM_COMMAND:
+			if (HIWORD(wParam) == BN_CLICKED) {
+				depth->hoveredRow = NO_ROW;
+				nativeWindow_refresh(window);
+				return true;
+			}
+			return false;
+		case WM_MOUSEMOVE: {
+			TRACKMOUSEEVENT track = {.cbSize = sizeof(track), .dwFlags = TME_LEAVE, .hwndTrack = window->handle};
+			TrackMouseEvent(&track);
+			setHoveredRow(depth, findRow(depth, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)));
+			return true;
+		}
+		case WM_MOUSELEAVE: setHoveredRow(depth, NO_ROW); return true;
+		case WM_LBUTTONDBLCLK: {
+			const int row = findRow(depth, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+			if (row != NO_ROW) {
+				ui_createPlayerInfoWindow(depth->rows[row / MAX_ROWS][row % MAX_ROWS].player);
+			}
+			return true;
+		}
+		default: return false;
+	}
+}
+
+static void destroy(NativeWindow *window) {
+	SquadDepth *depth = (SquadDepth *)window;
+	playerSnapshot_free(depth->snapshot);
+	free(depth);
+}
+
+static const NativeWindowType squadDepthType = {
+	.draw = draw,
+	.arrange = arrange,
+	.handleMessage = handleMessage,
+	.destroy = destroy,
+	.maxHeight = 690.f,
+	.isPage = true,
+};
+
+void ui_createSquadDepthWindow(void) {
+	const SharedPointer *results = gameContext.searchResults;
+	const uint32_t *playerIds = results != NULL ? results->data : NULL;
+	SquadDepth *depth = calloc(1, sizeof(SquadDepth));
+	if (depth == NULL) {
+		LOG_ERROR("Failed to allocate the squad depth window");
+		return;
+	}
+	depth->snapshot = playerSnapshot_create(playerIds, playerIds != NULL ? vector_length(playerIds) : 0);
+	if (depth->snapshot == NULL || !nativeWindow_create(&depth->window, &squadDepthType)) {
+		destroy(&depth->window);
+		return;
+	}
+
+	depth->hoveredRow = NO_ROW;
+	for (uint8_t i = 0; i < POSITION_COUNT; ++i) {
+		depth->toggles[i] = toggle_create(depth->window.handle, i, positionCodeNames[positionFilters[i]], true);
+	}
+	updateRows(depth);
+	nativeWindow_open(&depth->window, WINDOW_SQUAD_DEPTH);
+}
+
+void ui_renderSquadDepthWindow(const WindowContext context) {
+	updateRows(context.data);
+	nativeWindow_refresh(context.data);
+}
+
+/** The snapshot's players are re-matched to the new cache by uid, so the window keeps the same players. */
+void ui_rebindSquadDepthWindow(const WindowContext context, const PlayerLookup *lookup) {
+	const SquadDepth *depth = context.data;
+	playerSnapshot_refresh(depth->snapshot, lookup);
+	ui_renderSquadDepthWindow(context);
 }

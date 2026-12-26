@@ -5,20 +5,16 @@
 #include "app/helpers/formatter.h"
 #include "app/helpers/icons.h"
 #include "app/helpers/ratings.h"
-#include "app/helpers/vector.h"
 #include "app/maths.h"
 #include "app/player.h"
 #include "app/ui.h"
 #include "app/ui/canvas.h"
+#include "app/ui/native-window.h"
 #include "core/logger.h"
 
 #include <commctrl.h>
-#include <dwmapi.h>
 #include <windows.h>
 
-
-#define WINDOW_CLASS L"YastPlayerInfo"
-#define WINDOW_STYLE (WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_VSCROLL)
 
 #define PADDING 24.f
 #define MIN_CONTENT_WIDTH 498.f
@@ -31,7 +27,6 @@
 #define HEADING_HEIGHT 14.f
 #define ROW_HEIGHT 23.f
 #define ROLE_VALUE_GAP 12.f
-#define LINE_SCROLL 40.f
 #define MAX_TIPS (4 + 3 + ROLE_COUNT)
 
 typedef struct {
@@ -133,26 +128,14 @@ typedef struct {
 
 /** Owned by the window: created with it, and freed when it is destroyed. */
 typedef struct {
+	NativeWindow window;
 	PlayerSnapshot *snapshot;
-	HWND window;
 	HWND nameEdit; // read-only, so that the name can be selected and copied
 	HWND tooltip;
 	HFONT nameFont;
-	UINT dpi;
 	Tip tips[MAX_TIPS];
 	uint8_t tipCount;
-	float contentWidth;	 // the narrowest the content fits in, without the padding
-	float contentHeight; // with the padding
-	float scroll;
 } PlayerInfo;
-
-static int toPixels(const PlayerInfo *info, const float dips) {
-	return (int)lroundf(dips * (float)info->dpi / 96.f);
-}
-
-static float toDips(const PlayerInfo *info, const int pixels) {
-	return (float)pixels * 96.f / (float)info->dpi;
-}
 
 static void getName(const Player *player, char *out, const size_t size) {
 	if (player->commonName[0] == '\0') {
@@ -442,11 +425,9 @@ static float measureColumn(const Player *player) {
 	return width;
 }
 
-/**
- * Draws everything but the name for a window `width` wide, and records the size of the content and
- * where its tooltips go. Outside canvas_begin() it only does the recording.
- */
-static void drawContent(PlayerInfo *info, const float width) {
+/** Draws everything but the name, and records where the tooltips go. */
+static void draw(NativeWindow *window, const float width) {
+	PlayerInfo *info = (PlayerInfo *)window;
 	const Player *player = &info->snapshot->players[0];
 	const float right = width - PADDING;
 	info->tipCount = 0;
@@ -456,7 +437,7 @@ static void drawContent(PlayerInfo *info, const float width) {
 		player->canDevelopQuickly ? canvas_measureText(TEXT_BODY_STRONG, FAST_LEARNER_TEXT) + 18.f : 0.f,
 		player->isHotProspect ? canvas_measureText(TEXT_BODY_STRONG, HOT_PROSPECT_TEXT) + 18.f : 0.f);
 	const float columnsWidth = measureColumn(player) * COLUMN_COUNT + COLUMN_GAP * (COLUMN_COUNT - 1);
-	info->contentWidth = fmaxf(columnsWidth, headerWidth + 16.f + pillWidth);
+	window->contentWidth = fmaxf(columnsWidth, headerWidth + 16.f + pillWidth) + PADDING * 2.f;
 
 	float y = PADDING + NAME_HEIGHT + 4.f + 20.f + 14.f;
 	drawPanel(info, player, right, y);
@@ -515,24 +496,14 @@ static void drawContent(PlayerInfo *info, const float width) {
 		y);
 	const float thirdBottom = drawRoles(info, player, left, left + columnWidth, physicalBottom + 14.f);
 
-	info->contentHeight = fmaxf(fmaxf(firstBottom, secondBottom), thirdBottom) + PADDING - 4.f;
-}
-
-static void paint(PlayerInfo *info, HDC dc) {
-	RECT client;
-	GetClientRect(info->window, &client);
-	if (!canvas_begin(dc, &client, info->dpi, canvas_getPalette()->background)) {
-		return;
-	}
-	canvas_offset(-info->scroll);
-	drawContent(info, toDips(info, client.right));
-	canvas_end();
+	window->contentHeight = fmaxf(fmaxf(firstBottom, secondBottom), thirdBottom) + PADDING - 4.f;
 }
 
 static void placeTips(const PlayerInfo *info) {
 	// Windows keeps the text of each tip but wants its box moved whenever the content is
+	const NativeWindow *window = &info->window;
 	for (uint8_t i = 0; i < MAX_TIPS; ++i) {
-		TOOLINFOW tool = {.cbSize = sizeof(tool), .hwnd = info->window, .uId = i};
+		TOOLINFOW tool = {.cbSize = sizeof(tool), .hwnd = window->handle, .uId = i};
 		SendMessageW(info->tooltip, TTM_DELTOOLW, 0, (LPARAM)&tool);
 		if (i >= info->tipCount) {
 			continue;
@@ -543,100 +514,33 @@ static void placeTips(const PlayerInfo *info) {
 		tool.uFlags = TTF_SUBCLASS;
 		tool.lpszText = text;
 		tool.rect = (RECT){
-			.left = toPixels(info, box->left),
-			.top = toPixels(info, box->top - info->scroll),
-			.right = toPixels(info, box->right),
-			.bottom = toPixels(info, box->bottom - info->scroll),
+			.left = nativeWindow_toPixels(window, box->left),
+			.top = nativeWindow_toPixels(window, box->top - window->scroll),
+			.right = nativeWindow_toPixels(window, box->right),
+			.bottom = nativeWindow_toPixels(window, box->bottom - window->scroll),
 		};
 		SendMessageW(info->tooltip, TTM_ADDTOOLW, 0, (LPARAM)&tool);
 	}
 }
 
-/** Fits the scroll bar, the name and the tooltips to the window's size, and redraws it. */
-static void arrange(PlayerInfo *info) {
-	RECT client;
-	GetClientRect(info->window, &client);
-	drawContent(info, toDips(info, client.right));
-
-	const float viewHeight = toDips(info, client.bottom);
-	info->scroll = fmaxf(0.f, fminf(info->scroll, info->contentHeight - viewHeight));
-	const SCROLLINFO scroll = {
-		.cbSize = sizeof(scroll),
-		.fMask = SIF_RANGE | SIF_PAGE | SIF_POS,
-		.nMax = toPixels(info, info->contentHeight) - 1,
-		.nPage = (UINT)client.bottom,
-		.nPos = toPixels(info, info->scroll),
-	};
-	// Showing or hiding the bar changes the client area, which comes back here through WM_SIZE
-	SetScrollInfo(info->window, SB_VERT, &scroll, TRUE);
-
+static void arrange(NativeWindow *window) {
+	const PlayerInfo *info = (const PlayerInfo *)window;
 	char name[PERSON_FORENAME_LENGTH + PERSON_SURNAME_LENGTH + 2];
 	getName(&info->snapshot->players[0], name, sizeof(name));
 	MoveWindow(
 		info->nameEdit,
-		toPixels(info, PADDING),
-		toPixels(info, PADDING - info->scroll),
-		toPixels(info, canvas_measureText(TEXT_TITLE, name) + 8.f),
-		toPixels(info, NAME_HEIGHT),
+		nativeWindow_toPixels(window, PADDING),
+		nativeWindow_toPixels(window, PADDING - window->scroll),
+		nativeWindow_toPixels(window, canvas_measureText(TEXT_TITLE, name) + 8.f),
+		nativeWindow_toPixels(window, NAME_HEIGHT),
 		TRUE);
 	placeTips(info);
-	InvalidateRect(info->window, NULL, FALSE);
-}
-
-static void scrollTo(PlayerInfo *info, const float scroll) {
-	info->scroll = scroll;
-	arrange(info);
-}
-
-static void onScrollBar(PlayerInfo *info, const WORD request) {
-	SCROLLINFO scroll = {.cbSize = sizeof(scroll), .fMask = SIF_ALL};
-	GetScrollInfo(info->window, SB_VERT, &scroll);
-	const float page = toDips(info, (int)scroll.nPage);
-	switch (request) {
-		case SB_LINEUP: scrollTo(info, info->scroll - LINE_SCROLL); break;
-		case SB_LINEDOWN: scrollTo(info, info->scroll + LINE_SCROLL); break;
-		case SB_PAGEUP: scrollTo(info, info->scroll - page); break;
-		case SB_PAGEDOWN: scrollTo(info, info->scroll + page); break;
-		case SB_THUMBTRACK: scrollTo(info, toDips(info, scroll.nTrackPos)); break;
-		case SB_TOP: scrollTo(info, 0.f); break;
-		case SB_BOTTOM: scrollTo(info, info->contentHeight); break;
-		default: break;
-	}
-}
-
-static SIZE getFrameSize(const PlayerInfo *info) {
-	RECT frame = {0};
-	AdjustWindowRectExForDpi(&frame, WINDOW_STYLE & ~(DWORD)WS_VSCROLL, FALSE, 0, info->dpi);
-	return (SIZE){.cx = frame.right - frame.left, .cy = frame.bottom - frame.top};
-}
-
-/** Sizes the window to its content, or to the screen with a scroll bar if that is shorter. */
-static void fitToContent(PlayerInfo *info) {
-	drawContent(info, MIN_CONTENT_WIDTH);
-	const SIZE frame = getFrameSize(info);
-	int width = toPixels(info, info->contentWidth + PADDING * 2.f) + frame.cx;
-	int height = toPixels(info, info->contentHeight) + frame.cy;
-
-	MONITORINFO monitor = {.cbSize = sizeof(monitor)};
-	GetMonitorInfoW(MonitorFromWindow(info->window, MONITOR_DEFAULTTONEAREST), &monitor);
-	const RECT *work = &monitor.rcWork;
-	if (height > work->bottom - work->top) {
-		height = work->bottom - work->top;
-		width += GetSystemMetricsForDpi(SM_CXVSCROLL, info->dpi);
-	}
-
-	// Windows cascades new windows without knowing how tall they will be
-	RECT window;
-	GetWindowRect(info->window, &window);
-	const int x = max(work->left, min(window.left, work->right - width));
-	const int y = max(work->top, min(window.top, work->bottom - height));
-	SetWindowPos(info->window, NULL, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 static void applyFont(PlayerInfo *info) {
 	HFONT previous = info->nameFont;
 	info->nameFont = CreateFontW(
-		-toPixels(info, TITLE_FONT_SIZE),
+		-nativeWindow_toPixels(&info->window, TITLE_FONT_SIZE),
 		0,
 		0,
 		0,
@@ -657,25 +561,28 @@ static void applyFont(PlayerInfo *info) {
 	}
 }
 
-static void applyTheme(const PlayerInfo *info) {
-	// The documented attribute, then the number it had before Windows 10 2004
-	const BOOL isDark = gameContext.options.darkMode;
-	if (FAILED(DwmSetWindowAttribute(info->window, 20, &isDark, sizeof(isDark)))) {
-		(void)DwmSetWindowAttribute(info->window, 19, &isDark, sizeof(isDark));
+static bool handleMessage(
+	NativeWindow *window,
+	const UINT message,
+	const WPARAM wParam,
+	const LPARAM lParam,
+	LRESULT *result) {
+	(void)lParam;
+	switch (message) {
+		case WM_CTLCOLORSTATIC: { // the name; read-only edits count as static
+			const Palette *palette = canvas_getPalette();
+			SetTextColor((HDC)wParam, canvas_toColorRef(palette->title));
+			SetBkColor((HDC)wParam, canvas_toColorRef(palette->card));
+			SetDCBrushColor((HDC)wParam, canvas_toColorRef(palette->card));
+			*result = (LRESULT)GetStockObject(DC_BRUSH);
+			return true;
+		}
+		case WM_DPICHANGED:
+			window->dpi = LOWORD(wParam);
+			applyFont((PlayerInfo *)window);
+			return false; // the window still has to be resized
+		default: return false;
 	}
-}
-
-/** @returns whether the key was one of the shortcuts every window has */
-static bool handleShortcut(HWND window, const WPARAM key) {
-	if (key == VK_F4 && GetKeyState(VK_MENU) < 0) {
-		g_application_quit(G_APPLICATION(gameContext.app));
-		return true;
-	}
-	if ((key == 'W' || key == VK_F4) && GetKeyState(VK_CONTROL) < 0) {
-		PostMessageW(window, WM_CLOSE, 0, 0);
-		return true;
-	}
-	return false;
 }
 
 static LRESULT CALLBACK handleNameMessage(
@@ -687,121 +594,42 @@ static LRESULT CALLBACK handleNameMessage(
 	const DWORD_PTR data) {
 	(void)id;
 	(void)data;
-	if ((message == WM_KEYDOWN || message == WM_SYSKEYDOWN) && handleShortcut(GetParent(edit), wParam)) {
-		return 0;
+	if (message == WM_KEYDOWN || message == WM_SYSKEYDOWN) {
+		// Home and End move around the name
+		const bool isForName = wParam == VK_HOME || wParam == VK_END;
+		if (!isForName && nativeWindow_handleKey(GetParent(edit), wParam)) {
+			return 0;
+		}
 	}
 	return DefSubclassProc(edit, message, wParam, lParam);
 }
 
-static void destroy(PlayerInfo *info) {
-	for (uint64_t i = 0; i < vector_length(gameContext.windows); ++i) {
-		if (gameContext.windows[i].data == info) {
-			WindowContext out;
-			vector_splice(gameContext.windows, i, &out);
-			break;
-		}
+static void destroy(NativeWindow *window) {
+	PlayerInfo *info = (PlayerInfo *)window;
+	if (info->nameFont != NULL) {
+		DeleteObject(info->nameFont);
 	}
-	DeleteObject(info->nameFont);
 	playerSnapshot_free(info->snapshot);
 	free(info);
 }
 
-static LRESULT CALLBACK handleMessage(HWND window, const UINT message, const WPARAM wParam, const LPARAM lParam) {
-	PlayerInfo *info = (PlayerInfo *)GetWindowLongPtrW(window, GWLP_USERDATA);
-	if (info == NULL) { // still being created
-		return DefWindowProcW(window, message, wParam, lParam);
-	}
+static const NativeWindowType playerInfoType = {
+	.draw = draw,
+	.arrange = arrange,
+	.handleMessage = handleMessage,
+	.destroy = destroy,
+};
 
-	switch (message) {
-		case WM_ERASEBKGND: return 1; // paint() covers everything
-		case WM_PAINT: {
-			PAINTSTRUCT ps;
-			paint(info, BeginPaint(window, &ps));
-			EndPaint(window, &ps);
-			return 0;
-		}
-		case WM_PRINTCLIENT: paint(info, (HDC)wParam); return 0;
-		case WM_CTLCOLORSTATIC: { // the name; read-only edits count as static
-			const Palette *palette = canvas_getPalette();
-			SetTextColor((HDC)wParam, canvas_toColorRef(palette->title));
-			SetBkColor((HDC)wParam, canvas_toColorRef(palette->background));
-			SetDCBrushColor((HDC)wParam, canvas_toColorRef(palette->background));
-			return (LRESULT)GetStockObject(DC_BRUSH);
-		}
-		case WM_SIZE:
-			if (wParam != SIZE_MINIMIZED) {
-				arrange(info);
-			}
-			return 0;
-		case WM_GETMINMAXINFO: {
-			const SIZE frame = getFrameSize(info);
-			POINT *smallest = &((MINMAXINFO *)lParam)->ptMinTrackSize;
-			smallest->x = toPixels(info, info->contentWidth + PADDING * 2.f) + frame.cx;
-			smallest->y = toPixels(info, 200.f) + frame.cy;
-			return 0;
-		}
-		case WM_DPICHANGED: {
-			const RECT *place = (const RECT *)lParam;
-			info->dpi = LOWORD(wParam);
-			applyFont(info);
-			SetWindowPos(
-				window,
-				NULL,
-				place->left,
-				place->top,
-				place->right - place->left,
-				place->bottom - place->top,
-				SWP_NOZORDER | SWP_NOACTIVATE);
-			arrange(info);
-			return 0;
-		}
-		case WM_VSCROLL: onScrollBar(info, LOWORD(wParam)); return 0;
-		case WM_MOUSEWHEEL:
-			scrollTo(info, info->scroll - (float)GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA * LINE_SCROLL * 2.f);
-			return 0;
-		case WM_LBUTTONDOWN: SetFocus(window); return 0; // hides the name's selection
-		case WM_KEYDOWN:
-			switch (wParam) {
-				case VK_UP: onScrollBar(info, SB_LINEUP); return 0;
-				case VK_DOWN: onScrollBar(info, SB_LINEDOWN); return 0;
-				case VK_PRIOR: onScrollBar(info, SB_PAGEUP); return 0;
-				case VK_NEXT: onScrollBar(info, SB_PAGEDOWN); return 0;
-				case VK_HOME: onScrollBar(info, SB_TOP); return 0;
-				case VK_END: onScrollBar(info, SB_BOTTOM); return 0;
-				case VK_TAB: SetFocus(info->nameEdit); return 0;
-				default: break;
-			}
-			// fall through
-		case WM_SYSKEYDOWN:
-			if (handleShortcut(window, wParam)) {
-				return 0;
-			}
-			break;
-		case WM_NCDESTROY:
-			SetWindowLongPtrW(window, GWLP_USERDATA, 0);
-			destroy(info);
-			break;
-		default: break;
+static void updateName(const PlayerInfo *info) {
+	char name[PERSON_FORENAME_LENGTH + PERSON_SURNAME_LENGTH + 2];
+	getName(&info->snapshot->players[0], name, sizeof(name));
+	wchar_t wideName[ARRAYSIZE(name)];
+	wchar_t shownName[ARRAYSIZE(name)];
+	MultiByteToWideChar(CP_UTF8, 0, name, -1, wideName, ARRAYSIZE(wideName));
+	GetWindowTextW(info->nameEdit, shownName, ARRAYSIZE(shownName));
+	if (wcscmp(wideName, shownName) != 0) { // setting it drops the user's selection
+		SetWindowTextW(info->nameEdit, wideName);
 	}
-	return DefWindowProcW(window, message, wParam, lParam);
-}
-
-static bool registerWindowClass(void) {
-	static bool isRegistered = false;
-	if (!isRegistered) {
-		const INITCOMMONCONTROLSEX controls = {.dwSize = sizeof(controls), .dwICC = ICC_BAR_CLASSES};
-		InitCommonControlsEx(&controls);
-		const WNDCLASSW windowClass = {
-			.style = CS_HREDRAW | CS_VREDRAW,
-			.lpfnWndProc = handleMessage,
-			.hInstance = GetModuleHandleW(NULL),
-			.hIcon = LoadIconW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(1)),
-			.hCursor = LoadCursorW(NULL, IDC_ARROW),
-			.lpszClassName = WINDOW_CLASS,
-		};
-		isRegistered = RegisterClassW(&windowClass) != 0;
-	}
-	return isRegistered;
 }
 
 /**
@@ -814,46 +642,33 @@ void ui_createPlayerInfoWindow(const Player *player) {
 		return;
 	}
 
-	PlayerSnapshot *snapshot = playerSnapshot_createOne(player);
 	PlayerInfo *info = calloc(1, sizeof(PlayerInfo));
-	HINSTANCE instance = GetModuleHandleW(NULL);
-	HWND window = snapshot != NULL && info != NULL && registerWindowClass()
-									? CreateWindowW(
-											WINDOW_CLASS,
-											L"Yet another Scouting Tool",
-											WINDOW_STYLE,
-											CW_USEDEFAULT,
-											CW_USEDEFAULT,
-											CW_USEDEFAULT,
-											CW_USEDEFAULT,
-											NULL,
-											NULL,
-											instance,
-											NULL)
-									: NULL;
-	if (window == NULL) {
-		LOG_ERROR("Could not open a player info window (%lu)", GetLastError());
-		playerSnapshot_free(snapshot);
-		free(info);
+	if (info == NULL) {
+		LOG_ERROR("Failed to allocate a player info window");
+		return;
+	}
+	info->snapshot = playerSnapshot_createOne(player);
+	if (info->snapshot == NULL || !nativeWindow_create(&info->window, &playerInfoType)) {
+		destroy(&info->window);
 		return;
 	}
 
-	info->snapshot = snapshot;
-	info->window = window;
-	info->dpi = GetDpiForWindow(window);
+	HINSTANCE instance = GetModuleHandleW(NULL);
 	info->nameEdit = CreateWindowW(
 		L"EDIT",
 		L"",
-		WS_CHILD | WS_VISIBLE | ES_READONLY | ES_AUTOHSCROLL,
+		WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_READONLY | ES_AUTOHSCROLL,
 		0,
 		0,
 		0,
 		0,
-		window,
+		info->window.handle,
 		NULL,
 		instance,
 		NULL);
 	SetWindowSubclass(info->nameEdit, handleNameMessage, 0, 0);
+	const INITCOMMONCONTROLSEX controls = {.dwSize = sizeof(controls), .dwICC = ICC_BAR_CLASSES};
+	InitCommonControlsEx(&controls);
 	info->tooltip = CreateWindowExW(
 		WS_EX_TOPMOST,
 		TOOLTIPS_CLASSW,
@@ -863,19 +678,13 @@ void ui_createPlayerInfoWindow(const Player *player) {
 		CW_USEDEFAULT,
 		CW_USEDEFAULT,
 		CW_USEDEFAULT,
-		window,
+		info->window.handle,
 		NULL,
 		instance,
 		NULL);
-	SetWindowLongPtrW(window, GWLP_USERDATA, (LONG_PTR)info);
 	applyFont(info);
-
-	const WindowContext context = {.type = WINDOW_PLAYER_INFO, .data = info};
-	vector_push(gameContext.windows, context);
-	fitToContent(info);
-	ui_renderPlayerInfoWindow(context);
-	ShowWindow(window, SW_SHOWNORMAL);
-	SetForegroundWindow(window);
+	updateName(info);
+	nativeWindow_open(&info->window, WINDOW_PLAYER_INFO);
 }
 
 void ui_rebindPlayerInfoWindow(const WindowContext context, const PlayerLookup *lookup) {
@@ -885,26 +694,6 @@ void ui_rebindPlayerInfoWindow(const WindowContext context, const PlayerLookup *
 }
 
 void ui_renderPlayerInfoWindow(const WindowContext context) {
-	PlayerInfo *info = context.data;
-
-	char name[PERSON_FORENAME_LENGTH + PERSON_SURNAME_LENGTH + 2];
-	getName(&info->snapshot->players[0], name, sizeof(name));
-	wchar_t wideName[ARRAYSIZE(name)];
-	wchar_t shownName[ARRAYSIZE(name)];
-	MultiByteToWideChar(CP_UTF8, 0, name, -1, wideName, ARRAYSIZE(wideName));
-	GetWindowTextW(info->nameEdit, shownName, ARRAYSIZE(shownName));
-	if (wcscmp(wideName, shownName) != 0) { // setting it drops the user's selection
-		SetWindowTextW(info->nameEdit, wideName);
-	}
-
-	applyTheme(info);
-	arrange(info);
-
-	// New data can need more room, such as a longer club or role name
-	RECT client;
-	GetClientRect(info->window, &client);
-	if (toDips(info, client.right) + 1.f < info->contentWidth + PADDING * 2.f) {
-		fitToContent(info);
-	}
-	InvalidateRect(info->nameEdit, NULL, TRUE);
+	updateName(context.data);
+	nativeWindow_refresh(context.data);
 }

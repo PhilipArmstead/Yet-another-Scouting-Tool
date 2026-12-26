@@ -15,6 +15,11 @@ New-Item -ItemType Directory -Force $objDir | Out-Null
 $compile = @('-std=c17') + $flags + $Warnings + $Defines + "-I$Root\src" + (Get-GtkFlags '--cflags')
 $libraries = (Get-GtkFlags '--libs') + $Libraries
 
+# What every native window needs
+$window = @(
+	'app\player-snapshot.c', 'app\helpers\formatter.c', 'app\helpers\icons.c', 'app\helpers\ratings.c',
+	'app\ui\canvas.c', 'app\ui\native-window.c', 'core\logger.c', 'platform\windows.c'
+)
 # Each test in tests\ and the code it covers.
 $tests = [ordered]@{
 	'ratings' = @('app\helpers\ratings.c')
@@ -25,10 +30,8 @@ $tests = [ordered]@{
 		'app\injury-names.c', 'app\helpers\formatter.c', 'app\helpers\ratings.c', 'core\logger.c',
 		'platform\windows.c'
 	)
-	'player-info' = @(
-		'app\player-snapshot.c', 'app\helpers\formatter.c', 'app\helpers\icons.c', 'app\helpers\ratings.c',
-		'app\ui\canvas.c', 'app\ui\player-info.c', 'core\logger.c', 'platform\windows.c'
-	)
+	'player-info' = $window + 'app\ui\player-info.c'
+	'squad-depth' = $window + 'app\ui\squad-depth.c' + 'app\ui\toggle.c'
 }
 $sources = @($tests.Keys | ForEach-Object { "$Root\tests\$_.c" }) +
 	@($tests.Values | ForEach-Object { $_ } | Sort-Object -Unique | ForEach-Object { "$Root\src\$_" })

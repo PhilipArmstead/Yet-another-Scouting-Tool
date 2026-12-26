@@ -24,7 +24,10 @@ typedef struct {
 
 static const TextStyleSpec textStyles[TEXT_STYLE_COUNT] = {
 	[TEXT_BODY] = {12.f, DWRITE_FONT_WEIGHT_NORMAL, 0.f},
+	[TEXT_BODY_SEMI_BOLD] = {12.f, DWRITE_FONT_WEIGHT_SEMI_BOLD, 0.f},
 	[TEXT_BODY_STRONG] = {12.f, DWRITE_FONT_WEIGHT_BOLD, 0.f},
+	[TEXT_TOGGLE] = {10.f, DWRITE_FONT_WEIGHT_BOLD, 0.f},
+	[TEXT_NAME] = {13.2f, DWRITE_FONT_WEIGHT_NORMAL, 0.f},
 	[TEXT_CAPTION] = {11.f, DWRITE_FONT_WEIGHT_BOLD, 1.f},
 	[TEXT_VITAL] = {14.f, DWRITE_FONT_WEIGHT_SEMI_BOLD, 0.f},
 	[TEXT_HEADING] = {14.67f, DWRITE_FONT_WEIGHT_BOLD, 0.f},
@@ -33,7 +36,14 @@ static const TextStyleSpec textStyles[TEXT_STYLE_COUNT] = {
 };
 
 static const Palette lightPalette = {
-	.background = 0xffffffff,
+	.page = 0xffffffff,
+	.card = 0xffffffff,
+	.cardBorder = 0xc2cbd4ff,
+	.header = 0xeaeef2ff,
+	.columnHeading = 0x6a737dff,
+	.rowBorder = 0xe7ebefff,
+	.rowHover = 0xdde3eaff,
+	.link = 0x0969daff,
 	.text = 0x24292fff,
 	.title = 0x1b1f24ff,
 	.label = 0x57606aff,
@@ -55,7 +65,14 @@ static const Palette lightPalette = {
 };
 
 static const Palette darkPalette = {
-	.background = 0x1b2430ff,
+	.page = 0x0f1216ff,
+	.card = 0x1b2430ff,
+	.cardBorder = 0x2a3542ff,
+	.header = 0x0b0e11ff,
+	.columnHeading = 0x6f7a83ff,
+	.rowBorder = 0x171d24ff,
+	.rowHover = 0x595959ff,
+	.link = 0x4a90e2ff,
 	.text = 0xc2c9d0ff,
 	.title = 0xf2f2f2ff,
 	.label = 0x8fa0b3ff,
@@ -87,6 +104,8 @@ static ID2D1DCRenderTarget *deviceTarget;
 static ID2D1SolidColorBrush *brush;
 static ID2D1RenderTarget *target; // deviceTarget while drawing, otherwise NULL
 static float pixelsPerDip = 1.f;
+static float viewHeight;
+static float viewOffset;
 
 const Palette *canvas_getPalette(void) {
 	return gameContext.options.darkMode ? &darkPalette : &lightPalette;
@@ -142,6 +161,13 @@ static bool initFactories(void) {
 			L"en-gb",
 			&formats[i]);
 		if (SUCCEEDED(result)) {
+			const DWRITE_TRIMMING trimming = {.granularity = DWRITE_TRIMMING_GRANULARITY_CHARACTER};
+			IDWriteInlineObject *ellipsis = NULL;
+			(void)IDWriteFactory_CreateEllipsisTrimmingSign(writeFactory, formats[i], &ellipsis);
+			(void)IDWriteTextFormat_SetTrimming(formats[i], &trimming, ellipsis);
+			if (ellipsis != NULL) {
+				IDWriteInlineObject_Release(ellipsis);
+			}
 			(void)IDWriteTextFormat_SetWordWrapping(formats[i], DWRITE_WORD_WRAPPING_NO_WRAP);
 			(void)IDWriteTextFormat_SetParagraphAlignment(formats[i], DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
 		}
@@ -208,6 +234,7 @@ bool canvas_begin(HDC dc, const RECT *client, const UINT dpi, const Colour backg
 
 	target = (ID2D1RenderTarget *)deviceTarget;
 	pixelsPerDip = (float)dpi / 96.f;
+	viewHeight = (float)(client->bottom - client->top) / pixelsPerDip;
 	ID2D1RenderTarget_SetDpi(target, (float)dpi, (float)dpi);
 	ID2D1RenderTarget_BeginDraw(target);
 	const D2D1_COLOR_F colour = toColorF(background);
@@ -235,6 +262,7 @@ void canvas_offset(const float y) {
 	if (target == NULL) {
 		return;
 	}
+	viewOffset = y;
 	const D2D1_MATRIX_3X2_F transform = {._11 = 1.f, ._22 = 1.f, ._32 = y};
 	ID2D1RenderTarget_SetTransform(target, &transform);
 }
@@ -297,7 +325,8 @@ void canvas_drawText(
 	const Box box,
 	const TextAlign align,
 	const Colour colour) {
-	if (target == NULL) {
+	// Text is by far the slowest thing to draw, so what is scrolled out of sight is skipped
+	if (target == NULL || box.bottom + viewOffset < 0.f || box.top + viewOffset > viewHeight) {
 		return;
 	}
 	IDWriteTextLayout *layout = createLayout(style, text, box.right - box.left, box.bottom - box.top);
@@ -317,7 +346,7 @@ void canvas_drawText(
 }
 
 float canvas_measureText(const TextStyle style, const char *text) {
-	IDWriteTextLayout *layout = createLayout(style, text, 0.f, 0.f);
+	IDWriteTextLayout *layout = createLayout(style, text, 1e6f, 0.f);
 	if (layout == NULL) {
 		return 0.f;
 	}

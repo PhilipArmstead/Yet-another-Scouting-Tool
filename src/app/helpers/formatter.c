@@ -106,6 +106,15 @@ RGB formatter_qualityColour(const uint8_t value) {
 	return qualityRamp[value];
 }
 
+static uint8_t quantiseRating(const float rating) {
+	const float clamped = fmaxf(-MAX_RATING_VALUE, fminf(rating, MAX_RATING_VALUE));
+	return (uint8_t)((clamped + MAX_RATING_VALUE) / (2.f * MAX_RATING_VALUE) * 120.f);
+}
+
+RGB formatter_ratingColour(const float rating) {
+	return qualityRamp[quantiseRating(rating)];
+}
+
 /**
  * Returns a string containing your rating, colourised from -MAX_RATING_VALUE to MAX_RATING_VALUE, or an
  * empty one for CANNOT_PLAY_ROLE
@@ -118,13 +127,11 @@ void formatter_formatRating(const float rating, char *outString) {
 		return;
 	}
 
-	const float clamped = fmaxf(-MAX_RATING_VALUE, fminf(rating, MAX_RATING_VALUE));
-	const uint8_t value = (uint8_t)((clamped + MAX_RATING_VALUE) / (2.f * MAX_RATING_VALUE) * 120.f);
 	snprintf(
 		outString,
 		FORMATTER_RATING_SIZE,
 		"<span foreground=\"%s\">%+.2f</span>",
-		qualityRampHex[value],
+		qualityRampHex[quantiseRating(rating)],
 		rating
 	);
 }
