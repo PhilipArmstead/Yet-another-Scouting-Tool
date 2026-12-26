@@ -25,6 +25,8 @@ the [Steam version of Football Manager 24](https://store.steampowered.com/app/22
 	- rating
 	- club
 	- interest in joining your club
+- Click "My club" to list every player at the club you manage. It replaces any filters you had set, and only shows
+  while a save is loaded and you have a club
 
 ![Screenshot of player search](docs/player-search.png?v=1)
 

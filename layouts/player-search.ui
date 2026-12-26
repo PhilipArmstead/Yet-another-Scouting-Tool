@@ -77,6 +77,16 @@ SPDX-License-Identifier: GPL-3.0-or-later -->
 							</object>
 						</child>
 						<child>
+							<object class="GtkButton" id="button:show-my-club">
+								<property name="label">My club</property>
+								<property name="visible">false</property>
+								<signal name="clicked" handler="callbacks_onShowMyClub"/>
+								<style>
+									<class name="nav-tab"/>
+								</style>
+							</object>
+						</child>
+						<child>
 							<object class="GtkBox">
 								<property name="hexpand">true</property>
 							</object>

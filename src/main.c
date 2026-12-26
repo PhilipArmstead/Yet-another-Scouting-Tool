@@ -80,6 +80,8 @@ static gboolean update(gpointer userData) {
 #else
 	updateWhileConnected();
 #endif
+	// Checked every time, because changing job or human manager doesn't move the game's clock on
+	ui_updateMyClubButton();
 	return G_SOURCE_CONTINUE;
 }
 

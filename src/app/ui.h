@@ -13,6 +13,7 @@ void ui_init(GtkApplication *app);
 void ui_update(void);
 void ui_updateGameVersion(void);
 void ui_updateInGameDate(void);
+void ui_updateMyClubButton(void);
 void ui_clearFilterTags(void);
 void ui_createFilterTag(const char *text, GtkEntryBuffer *buffer);
 void ui_createClubFilterTag(const char *name, GtkEditable *buffer);

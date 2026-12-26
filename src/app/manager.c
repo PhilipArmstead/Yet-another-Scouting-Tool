@@ -3,6 +3,7 @@
 
 #include "manager.h"
 #include "app/constants.h"
+#include "app/entities.h"
 #include "app/maths.h"
 #include "app/mocks.h"
 #include "app/helpers/game.h"
@@ -113,7 +114,38 @@ static bool readIsTitleLikely(const uint64_t league, const uint64_t teamDetails)
 	}
 	return false;
 }
+
+/** The team the human is contracted to, or 0 if there isn't one. */
+static uint64_t readTeam(void) {
+	const uint64_t human = manager_getAddress();
+	const uint64_t person = human - (uint64_t)HUMAN_OFFSET_FROM_PERSON;
+	const uint64_t contract = human ? manager_readPointer(person + PERSON_OFFSET_CONTRACTS) : 0;
+	return contract ? manager_readPointer(contract + CONTRACTS_OFFSET_TEAM) : 0;
+}
 #endif
+
+int64_t manager_getClubIndex(void) {
+#if !defined(MOCKS_MODE) && !defined(PLAYER_BY_ID)
+	if (processContext.handle == NULL || gameContext.clubCount == 0) {
+		return -1;
+	}
+
+	const uint64_t team = readTeam();
+	const uint64_t address = team ? manager_readPointer(team + TEAM_OFFSET_CLUB) : 0;
+	if (!address) {
+		return -1;
+	}
+
+	uint8_t bytes[4];
+	readFromMemory(processContext.handle, address + CLUB_OFFSET_ROW_ID, 4, bytes);
+	const int64_t clubIndex = (int64_t)hexBytesToInt(bytes, 4);
+	const Club *club = entities_getClub(clubIndex);
+	// Anything that isn't in the club list, such as a national side, has a row ID from some other list
+	return club != NULL && club->address == address ? clubIndex : -1;
+#else
+	return -1;
+#endif
+}
 
 void manager_readClub(ManagedClub *managedClub) {
 	vector_free(managedClub->fierceRivals);
@@ -121,10 +153,7 @@ void manager_readClub(ManagedClub *managedClub) {
 	*managedClub = (ManagedClub){.clubIndex = -1};
 
 #if !defined(MOCKS_MODE) && !defined(PLAYER_BY_ID)
-	const uint64_t human = manager_getAddress();
-	const uint64_t person = human - (uint64_t)HUMAN_OFFSET_FROM_PERSON;
-	const uint64_t contract = human ? manager_readPointer(person + PERSON_OFFSET_CONTRACTS) : 0;
-	const uint64_t team = contract ? manager_readPointer(contract + CONTRACTS_OFFSET_TEAM) : 0;
+	const uint64_t team = readTeam();
 	const uint64_t club = team ? manager_readPointer(team + TEAM_OFFSET_CLUB) : 0;
 	if (!club) {
 		LOG_INFO("The human manager has no club, so nobody's interest in joining can be estimated");

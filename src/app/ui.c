@@ -5,6 +5,7 @@
 #include "app/callbacks.h"
 #include "app/cache.h"
 #include "app/config.h"
+#include "app/manager.h"
 #include "app/search-handler.h"
 #include "app/helpers/date.h"
 #include "app/helpers/formatter.h"
@@ -139,6 +140,11 @@ void ui_updateGameVersion(void) {
 	char buffer[64] = {0};
 	snprintf(buffer, 64, "📝 %s", gameContext.gameVersion);
 	gtk_label_set_text(versionLabel, buffer);
+}
+
+void ui_updateMyClubButton(void) {
+	GtkWidget *button = GTK_WIDGET(gtk_builder_get_object(gameContext.builder, "button:show-my-club"));
+	gtk_widget_set_visible(button, manager_getClubIndex() >= 0);
 }
 
 WindowContext openWindow(const char *layoutName, const char *windowName, const WindowType type, void *data) {

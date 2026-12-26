@@ -4,6 +4,7 @@
 #include "club-search.h"
 #include "app/cache.h"
 #include "app/entities.h"
+#include "app/manager.h"
 #include "app/search-handler.h"
 #include "app/ui.h"
 #include "app/callbacks/filters.h"
@@ -74,25 +75,7 @@ void callbacks_OnClubNameChange(GtkEditable *editable, SearchDatalist *dataList)
 	runThreadedSearch(context);
 }
 
-void callbacks_onClubNameSelected(
-	const GtkListBox *box,
-	GtkListBoxRow *row,
-	const SearchDatalist *dataList
-) {
-	(void)box;
-
-	if (row == NULL) {
-		return;
-	}
-
-	GtkWidget *child = gtk_list_box_row_get_child(row);
-	const int64_t clubIndex = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(child), "index"));
-	const Club *club = entities_getClub(clubIndex);
-	if (club == NULL) {
-		gtk_popover_popdown(dataList->popover);
-		return;
-	}
-
+static void searchByClub(const SearchDatalist *dataList, const int64_t clubIndex, const Club *club) {
 	// Block the change handler while we update the text
 	g_signal_handlers_block_by_func(
 		dataList->entry,
@@ -117,6 +100,39 @@ void callbacks_onClubNameSelected(
 	// NOTE: this is the same as the on-enter handler
 	searchHandler_doSearch(true);
 	callbacks_updateFilterTags();
+}
+
+BUILDER_CALLBACK void callbacks_onShowMyClub(void) {
+	const int64_t clubIndex = manager_getClubIndex();
+	const Club *club = entities_getClub(clubIndex);
+	if (club == NULL) {
+		return;
+	}
+
+	callbacks_onFiltersClear();
+	searchByClub(gameContext.clubDatalist, clubIndex, club);
+}
+
+void callbacks_onClubNameSelected(
+	const GtkListBox *box,
+	GtkListBoxRow *row,
+	const SearchDatalist *dataList
+) {
+	(void)box;
+
+	if (row == NULL) {
+		return;
+	}
+
+	GtkWidget *child = gtk_list_box_row_get_child(row);
+	const int64_t clubIndex = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(child), "index"));
+	const Club *club = entities_getClub(clubIndex);
+	if (club == NULL) {
+		gtk_popover_popdown(dataList->popover);
+		return;
+	}
+
+	searchByClub(dataList, clubIndex, club);
 }
 
 // This runs on the main thread; it's safe to modify the UI

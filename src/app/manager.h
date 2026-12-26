@@ -16,3 +16,6 @@ int8_t manager_readPlayingStyle(uint64_t team);
 
 /** Finds the club the human manages, replacing whatever `managedClub` held. Its clubIndex is -1 if there is none. */
 void manager_readClub(ManagedClub *managedClub);
+
+/** Reads live which cached club the human manages now, or -1 if there is none. */
+int64_t manager_getClubIndex(void);

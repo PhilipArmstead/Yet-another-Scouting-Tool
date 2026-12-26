@@ -5,10 +5,12 @@
 
 #include <gtk/gtk.h>
 
+#include "app/builder-callback.h"
 #include "app/types.h"
 
 
 void clubSearch_init(void);
+BUILDER_CALLBACK void callbacks_onShowMyClub(void);
 void callbacks_OnClubNameChange(GtkEditable *editable, SearchDatalist *dataList);
 void callbacks_onClubNameSelected(
 	const GtkListBox *box,
