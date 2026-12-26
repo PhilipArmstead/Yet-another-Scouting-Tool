@@ -14,6 +14,7 @@
 #include "core/logger.h"
 
 #include <commctrl.h>
+#include <stdio.h>
 #include <windows.h>
 
 

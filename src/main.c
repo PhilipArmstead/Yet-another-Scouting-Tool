@@ -1,20 +1,14 @@
 // SPDX-FileCopyrightText: © 2026 Phil Armstead <philarmstead@mailbox.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include <gtk/gtk.h>
-
 #include "app/cache.h"
-#include "app/callbacks.h"
 #include "app/config.h"
 #include "app/injury-names.h"
 #include "app/maths.h"
 #include "app/options.h"
-#include "app/player-table.h"
 #include "app/ui.h"
 #include "app/helpers/formatter.h"
 #include "app/helpers/game.h"
-#include "app/helpers/icons.h"
-#include "app/helpers/vector-shared-pointer.h"
 #include "app/helpers/vector.h"
 #include "core/logger.h"
 #include "platform/platform.h"
@@ -25,7 +19,6 @@
 ProcessContext processContext = {0};
 GameContext gameContext = {.gameKey = 1};
 
-static void activate(GtkApplication *app);
 static void update(void);
 static void handleDisconnect(void);
 static void handleConnect(void);
@@ -35,7 +28,7 @@ static UINT_PTR cacheTimerId;
 static void CALLBACK onUpdateTimer(HWND window, UINT message, UINT_PTR id, DWORD time);
 static void CALLBACK onCacheTimer(HWND window, UINT message, UINT_PTR id, DWORD time);
 
-int main(const int argc, char **argv) {
+int main(void) {
 	logger_init();
 
 	LOG_INFO("App started");
@@ -45,34 +38,27 @@ int main(const int argc, char **argv) {
 		return 1;
 	}
 
-	GtkApplication *app = gtk_application_new("com.philarmstead.yast", G_APPLICATION_DEFAULT_FLAGS);
-	gameContext.app = app;
-	g_signal_connect(app, "activate", G_CALLBACK(activate), NULL);
-	const int status = g_application_run(G_APPLICATION(app), argc, argv);
-	g_object_unref(app);
+	vector_reserve(gameContext.windows, 10);
+	options_init();
+	formatter_init();
+	if (!ui_init()) {
+		logger_shutdown();
+		return 1;
+	}
+
+	SetTimer(NULL, 0, 1000, onUpdateTimer);
+	update();
+
+	MSG message;
+	while (GetMessageW(&message, NULL, 0, 0) > 0) {
+		TranslateMessage(&message);
+		DispatchMessageW(&message);
+	}
 
 	injuryNames_destroy();
 	logger_shutdown();
 
-	return status;
-}
-
-static void activate(GtkApplication *app) {
-	vector_reserve(gameContext.windows, 10);
-
-	// GtkApplication has already added the bundled resource icon theme by this point, so every
-	// window created below picks the application icon up by name.
-	gtk_window_set_default_icon_name("com.philarmstead.yast");
-
-	options_init();
-	formatter_init();
-	icons_init();
-	ui_init(app);
-	callbacks_init();
-	playerTable_init();
-
-	SetTimer(NULL, 0, 1000, onUpdateTimer);
-	update();
+	return (int)message.wParam;
 }
 
 static void update(void) {

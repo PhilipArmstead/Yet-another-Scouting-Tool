@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include <gtk/gtk.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -17,6 +16,10 @@ typedef enum {
 	ICON_SHOE_RIGHT,
 	ICON_CHEVRON,
 	ICON_CHECK,
+	ICON_CLOSE,
+	ICON_SEARCH,
+	ICON_SORT_ASCENDING,
+	ICON_SORT_DESCENDING,
 	ICON_COUNT
 } IconId;
 
@@ -29,8 +32,6 @@ typedef struct {
 } IconShape;
 
 IconShape icons_getShape(IconId id);
-void icons_init(void);
-GtkWidget *icons_new(IconId id, uint8_t quality);
 
 // Condition, sharpness and fatigue are all stored values 1-10000
 static inline uint8_t icons_conditionQuantise(const float condition) {

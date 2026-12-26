@@ -9,6 +9,7 @@
 
 #include <d2d1.h>
 #include <dwrite_1.h>
+#include <wchar.h>
 #include <wincodec.h>
 
 
@@ -30,6 +31,7 @@ static const TextStyleSpec textStyles[TEXT_STYLE_COUNT] = {
 	[TEXT_NAME] = {13.2f, DWRITE_FONT_WEIGHT_NORMAL, 0.f},
 	[TEXT_LABEL] = {13.2f, DWRITE_FONT_WEIGHT_BOLD, 0.f},
 	[TEXT_LEAD] = {14.f, DWRITE_FONT_WEIGHT_NORMAL, 0.f},
+	[TEXT_SECTION] = {11.f, DWRITE_FONT_WEIGHT_BOLD, 0.f},
 	[TEXT_CAPTION] = {11.f, DWRITE_FONT_WEIGHT_BOLD, 1.f},
 	[TEXT_VITAL] = {14.f, DWRITE_FONT_WEIGHT_SEMI_BOLD, 0.f},
 	[TEXT_HEADING] = {14.67f, DWRITE_FONT_WEIGHT_BOLD, 0.f},
@@ -40,6 +42,15 @@ static const TextStyleSpec textStyles[TEXT_STYLE_COUNT] = {
 
 static const Palette lightPalette = {
 	.page = 0xffffffff,
+	.topbar = 0xf6f8faff,
+	.sidebar = 0xf6f8faff,
+	.border = 0xd0d7deff,
+	.entry = 0xeef1f5ff,
+	.button = 0xeef1f5ff,
+	.buttonHover = 0xe1e6ecff,
+	.chip = 0xeaeef2ff,
+	.dim = 0x4b535bff,
+	.muted = 0x8b949eff,
 	.card = 0xffffffff,
 	.cardBorder = 0xc2cbd4ff,
 	.header = 0xeaeef2ff,
@@ -76,6 +87,15 @@ static const Palette lightPalette = {
 
 static const Palette darkPalette = {
 	.page = 0x0f1216ff,
+	.topbar = 0x14181dff,
+	.sidebar = 0x10141aff,
+	.border = 0x232a31ff,
+	.entry = 0x1a2028ff,
+	.button = 0x182233ff,
+	.buttonHover = 0x202c40ff,
+	.chip = 0x1c2530ff,
+	.dim = 0x9aa4adff,
+	.muted = 0x57606aff,
 	.card = 0x1b2430ff,
 	.cardBorder = 0x2a3542ff,
 	.header = 0x0b0e11ff,
@@ -121,8 +141,19 @@ static ID2D1DCRenderTarget *deviceTarget;
 static ID2D1SolidColorBrush *brush;
 static ID2D1RenderTarget *target; // deviceTarget while drawing, otherwise NULL
 static float pixelsPerDip = 1.f;
-static float viewHeight;
-static float viewOffset;
+static D2D1_SIZE_F viewSize;
+static D2D1_POINT_2F viewOffset;
+
+// Reading a flag out of its PNG is far slower than drawing it, so each is kept once it's been used
+#define FLAG_SLOT_COUNT 512
+
+typedef struct {
+	uint64_t key; // its nation's code and its size
+	ID2D1Bitmap *bitmap;
+	D2D1_SIZE_F size;
+} FlagSlot;
+
+static FlagSlot flagSlots[FLAG_SLOT_COUNT];
 
 const Palette *canvas_getPalette(void) {
 	return gameContext.options.darkMode ? &darkPalette : &lightPalette;
@@ -206,6 +237,12 @@ static bool initFactories(void) {
 }
 
 static void releaseTarget(void) {
+	for (uint32_t i = 0; i < FLAG_SLOT_COUNT; ++i) {
+		if (flagSlots[i].bitmap != NULL) {
+			ID2D1Bitmap_Release(flagSlots[i].bitmap);
+		}
+	}
+	memset(flagSlots, 0, sizeof(flagSlots));
 	if (brush != NULL) {
 		ID2D1SolidColorBrush_Release(brush);
 		brush = NULL;
@@ -251,12 +288,15 @@ bool canvas_begin(HDC dc, const RECT *client, const UINT dpi, const Colour backg
 
 	target = (ID2D1RenderTarget *)deviceTarget;
 	pixelsPerDip = (float)dpi / 96.f;
-	viewHeight = (float)(client->bottom - client->top) / pixelsPerDip;
+	viewSize = (D2D1_SIZE_F){
+		.width = (float)(client->right - client->left) / pixelsPerDip,
+		.height = (float)(client->bottom - client->top) / pixelsPerDip,
+	};
 	ID2D1RenderTarget_SetDpi(target, (float)dpi, (float)dpi);
 	ID2D1RenderTarget_BeginDraw(target);
 	const D2D1_COLOR_F colour = toColorF(background);
 	ID2D1RenderTarget_Clear(target, &colour);
-	canvas_offset(0.f);
+	canvas_offset(0.f, 0.f);
 
 	return true;
 }
@@ -275,12 +315,12 @@ void canvas_end(void) {
 	}
 }
 
-void canvas_offset(const float y) {
+void canvas_offset(const float x, const float y) {
 	if (target == NULL) {
 		return;
 	}
-	viewOffset = y;
-	const D2D1_MATRIX_3X2_F transform = {._11 = 1.f, ._22 = 1.f, ._32 = y};
+	viewOffset = (D2D1_POINT_2F){.x = x, .y = y};
+	const D2D1_MATRIX_3X2_F transform = {._11 = 1.f, ._22 = 1.f, ._31 = x, ._32 = y};
 	ID2D1RenderTarget_SetTransform(target, &transform);
 }
 
@@ -309,6 +349,14 @@ void canvas_strokeBox(const Box box, const float radius, const Colour colour) {
 		.radiusY = radius,
 	};
 	ID2D1RenderTarget_DrawRoundedRectangle(target, &rounded, getBrush(colour), 1.f, NULL);
+}
+
+void canvas_strokeCircle(const float x, const float y, const float radius, const float thickness, const Colour colour) {
+	if (target == NULL) {
+		return;
+	}
+	const D2D1_ELLIPSE circle = {.point = {.x = x, .y = y}, .radiusX = radius, .radiusY = radius};
+	ID2D1RenderTarget_DrawEllipse(target, &circle, getBrush(colour), thickness, NULL);
 }
 
 static IDWriteTextLayout *createLayout(const TextStyle style, const char *text, const float width, const float height) {
@@ -343,7 +391,9 @@ void canvas_drawText(
 	const TextAlign align,
 	const Colour colour) {
 	// Text is by far the slowest thing to draw, so what is scrolled out of sight is skipped
-	if (target == NULL || box.bottom + viewOffset < 0.f || box.top + viewOffset > viewHeight) {
+	if (
+		target == NULL || box.bottom + viewOffset.y < 0.f || box.top + viewOffset.y > viewSize.height ||
+		box.right + viewOffset.x < 0.f || box.left + viewOffset.x > viewSize.width) {
 		return;
 	}
 	IDWriteTextLayout *layout = createLayout(style, text, box.right - box.left, box.bottom - box.top);
@@ -475,7 +525,7 @@ void canvas_drawIcon(const IconId id, const float x, const float y, const Colour
 	const D2D1_MATRIX_3X2_F transform = {
 		._11 = scaleX,
 		._22 = scale,
-		._31 = x + (float)shape.width * .5f - (bounds.left + width * .5f) * scaleX,
+		._31 = previous._31 + x + (float)shape.width * .5f - (bounds.left + width * .5f) * scaleX,
 		._32 = previous._32 + y + (float)shape.height * .5f - (bounds.top + height * .5f) * scale,
 	};
 	ID2D1RenderTarget_SetTransform(target, &transform);
@@ -557,36 +607,53 @@ static HRESULT loadFlag(IStream *stream, const float size, ID2D1Bitmap **outBitm
 
 // Fits the flag into a square and centres it.
 // shortcut: decodes the flag on every paint, cache the bitmaps once the results table draws them by the hundred
-void canvas_drawFlag(const char *nationCode, const float x, const float y, const float size) {
-	if (target == NULL) {
-		return;
+
+static FlagSlot *getFlag(const char *nationCode, const float size) {
+	const float pixels = roundf(size * pixelsPerDip);
+	uint64_t key = (uint64_t)pixels;
+	for (const char *letter = nationCode; *letter != '\0' && letter < nationCode + 6; ++letter) {
+		key = key << 8 | (uint8_t)*letter;
 	}
+	FlagSlot *slot = &flagSlots[key * 0x9E3779B97F4A7C15u >> 55];
+	if (slot->key == key) {
+		return slot;
+	}
+	if (slot->bitmap != NULL) {
+		ID2D1Bitmap_Release(slot->bitmap);
+	}
+	*slot = (FlagSlot){.key = key}; // which stays if there is no such flag
+
 	wchar_t name[16];
 	(void)swprintf(name, ARRAYSIZE(name), L"FLAG_%hs", nationCode);
 	HRSRC resource = FindResourceW(NULL, name, (LPCWSTR)RT_RCDATA);
 	HGLOBAL loaded = resource != NULL ? LoadResource(NULL, resource) : NULL;
-	if (loaded == NULL) {
-		return;
-	}
-
 	IWICStream *stream = NULL;
-	HRESULT result = IWICImagingFactory_CreateStream(imagingFactory, &stream);
-	if (FAILED(result)) {
-		return;
+	if (loaded == NULL || FAILED(IWICImagingFactory_CreateStream(imagingFactory, &stream))) {
+		return slot;
 	}
-	ID2D1Bitmap *bitmap = NULL;
-	D2D1_SIZE_F fitted = {0};
-	result = IWICStream_InitializeFromMemory(stream, LockResource(loaded), SizeofResource(NULL, resource));
-	if (SUCCEEDED(result)) {
-		result = loadFlag((IStream *)stream, size * pixelsPerDip, &bitmap, &fitted);
-	}
-	if (SUCCEEDED(result)) {
-		// On whole screen pixels, or it blurs
-		const float left = roundf((x + (size - fitted.width) * .5f) * pixelsPerDip) / pixelsPerDip;
-		const float top = roundf((y + (size - fitted.height) * .5f) * pixelsPerDip) / pixelsPerDip;
-		const D2D1_RECT_F place = {.left = left, .top = top, .right = left + fitted.width, .bottom = top + fitted.height};
-		ID2D1RenderTarget_DrawBitmap(target, bitmap, &place, 1.f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, NULL);
-		ID2D1Bitmap_Release(bitmap);
+	if (SUCCEEDED(IWICStream_InitializeFromMemory(stream, LockResource(loaded), SizeofResource(NULL, resource)))) {
+		(void)loadFlag((IStream *)stream, pixels, &slot->bitmap, &slot->size);
 	}
 	IWICStream_Release(stream);
+	return slot;
+}
+
+void canvas_drawFlag(const char *nationCode, const float x, const float y, const float size) {
+	if (target == NULL) {
+		return;
+	}
+	const FlagSlot *flag = getFlag(nationCode, size);
+	if (flag->bitmap == NULL) {
+		return;
+	}
+	// On whole screen pixels, or it blurs
+	const float left = roundf((x + (size - flag->size.width) * .5f) * pixelsPerDip) / pixelsPerDip;
+	const float top = roundf((y + (size - flag->size.height) * .5f) * pixelsPerDip) / pixelsPerDip;
+	const D2D1_RECT_F place = {
+		.left = left,
+		.top = top,
+		.right = left + flag->size.width,
+		.bottom = top + flag->size.height,
+	};
+	ID2D1RenderTarget_DrawBitmap(target, flag->bitmap, &place, 1.f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, NULL);
 }

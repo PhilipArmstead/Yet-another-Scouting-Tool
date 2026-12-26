@@ -7,14 +7,12 @@
 #include <stdint.h>
 
 #include "types/entities.h"
-#include "types/gtk-widgets.h"
 #include "types/logger.h"
 #include "types/position.h"
 #include "types/options.h"
 #include "types/process.h"
 #include "types/search.h"
 #include "types/shared-pointer.h"
-#include "types/ui.h"
 
 #define FILTER_HAS_MIN_RATING (1 << 0)
 #define FILTER_HAS_MAX_RATING (1 << 1)
@@ -72,25 +70,6 @@ typedef struct {
 	bool isLoan; // whether interest means in a loan or a transfer
 } FilterOptions;
 
-typedef struct {
-	GtkCheckButton *positionGK;
-	GtkCheckButton *positionDL;
-	GtkCheckButton *positionDC;
-	GtkCheckButton *positionDR;
-	GtkCheckButton *positionWBL;
-	GtkCheckButton *positionDM;
-	GtkCheckButton *positionWBR;
-	GtkCheckButton *positionML;
-	GtkCheckButton *positionMC;
-	GtkCheckButton *positionMR;
-	GtkCheckButton *positionAML;
-	GtkCheckButton *positionAMC;
-	GtkCheckButton *positionAMR;
-	GtkCheckButton *positionST;
-	GtkCheckButton *shortlisted;
-	GtkCheckButton *loan;
-} CheckBox;
-
 typedef enum {
 	WINDOW_PLAYER_SEARCH,
 	WINDOW_PLAYER_INFO,
@@ -100,26 +79,17 @@ typedef enum {
 
 
 typedef struct {
-	GtkBuilder *builder;
-	GtkWidget *window; // NULL if the window is native
 	void *data;
 	WindowType type;
 } WindowContext;
 
 typedef struct {
-	CheckBox checkboxes;
-	GtkDropDown *interestDropDown;
-	FilterBuffer filterBuffer;
 	FilterOptions filterOptions;
 	char gameVersion[GAME_STATUS_STRING_BUFFER_SIZE];
 	Options options;
-	SearchDatalist *clubDatalist;
-	SearchDatalist *nationalityDatalist;
 	SharedPointer *searchResults;
 	DateTime currentDate;
 	ManagedClub managedClub;
-	GtkBuilder *builder;
-	GtkApplication *app;
 	Club *clubs;
 	Nation *nations;
 	Player *players;

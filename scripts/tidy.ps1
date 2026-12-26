@@ -15,4 +15,4 @@ if (-not $Files) {
 }
 Invoke-Native 'clang-tidy' (@('--quiet') + $Files + @(
 	'--', '-std=c17', '--target=x86_64-w64-windows-gnu', "--sysroot=$Clang64", "-I$Root\src"
-) + $Defines + (Get-GtkFlags '--cflags'))
+) + $Defines)

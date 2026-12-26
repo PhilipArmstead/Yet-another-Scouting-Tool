@@ -3,19 +3,16 @@
 
 #pragma once
 
-#include "app/types.h"
+#include "app/ui/native-window.h"
 
-#include <gtk/gtk.h>
+/** Creates the list of search results in `window`, sorted by rating. */
+void playerTable_create(const NativeWindow *window, WORD id);
+void playerTable_destroy(void);
+void playerTable_place(Box box);
+/** Handles a WM_NOTIFY of the window. @returns whether it was the table's, with the answer in `result` */
+bool playerTable_handleNotify(const NMHDR *notification, LRESULT *result);
+/** Call this after the palette changes. */
+void playerTable_refresh(void);
 
-
-#define SEARCH_TYPE_PLAYER_ROW (search_player_row_get_type())
-G_DECLARE_FINAL_TYPE(SearchPlayerRow, search_player_row, SEARCH, PLAYER_ROW, GObject)
-
-struct _SearchPlayerRow {
-	GObject parent_instance;
-	Player *player;
-};
-
-void playerTable_init(void);
 void playerTable_clear(void);
 void playerTable_populate(void);

@@ -11,7 +11,7 @@
 
 typedef struct NativeWindow NativeWindow;
 
-/** What sets one kind of window apart. All but `draw` and `destroy` may be NULL. */
+/** What sets one kind of window apart. All but `draw` may be NULL. */
 typedef struct {
 	/**
 	 * Draws the content for a window `width` wide, and sets the window's contentWidth and
@@ -24,6 +24,8 @@ typedef struct {
 	bool (*handleMessage)(NativeWindow *window, UINT message, WPARAM wParam, LPARAM lParam, LRESULT *result);
 	/** Frees the window's memory, `window` included. */
 	void (*destroy)(NativeWindow *window);
+	float openWidth; // that it opens with, or 0 for as wide and as tall as its content
+	float openHeight;
 	float maxHeight; // that it opens with, or 0 for as tall as the screen
 	bool isPage;		 // whether the background is the page's rather than a card's
 } NativeWindowType;
@@ -43,10 +45,14 @@ struct NativeWindow {
 
 /** Creates the window without showing it. On failure `window` is still the caller's to free. */
 bool nativeWindow_create(NativeWindow *window, const NativeWindowType *type);
+/** The same for a part of another window that scrolls by itself. It is visible from the start. */
+bool nativeWindow_createChild(NativeWindow *window, const NativeWindowType *type, HWND parent);
 /** Adds the window to the app's list, fits it to its content and shows it. */
 void nativeWindow_open(NativeWindow *window, WindowType type);
 /** Call this after the data or the palette changes. */
 void nativeWindow_refresh(NativeWindow *window);
+/** Fits the scroll bar and the controls to the window's size, and redraws it but not the controls. */
+void nativeWindow_arrange(NativeWindow *window);
 
 int nativeWindow_toPixels(const NativeWindow *window, float dips);
 float nativeWindow_toDips(const NativeWindow *window, int pixels);
@@ -64,8 +70,15 @@ bool nativeWindow_handleKey(HWND window, WPARAM key);
 bool nativeWindow_isUnderMouse(HWND control);
 /** Redraws the control as the mouse moves over it and leaves. Pass it every message. */
 void nativeWindow_trackHover(HWND control, UINT message);
-/** Has `draw` draw all of the control, which fills `box`. @returns whether the message was about that */
+/**
+ * Has `draw` draw all of the control, which fills `box`, over what its parent draws there.
+ *
+ * @returns whether the message was about that
+ */
 bool nativeWindow_paintControl(HWND control, UINT message, WPARAM wParam, void (*draw)(HWND control, Box box));
+/** Moves a control to a place in the content, and so scrolls with it. */
+void nativeWindow_placeControl(const NativeWindow *window, HWND control, Box box);
+void nativeWindow_applyScrollBarTheme(HWND control);
 /** For the text GDI draws: that of edits. The caller deletes it. */
 HFONT nativeWindow_createFont(const NativeWindow *window, const wchar_t *family, float size, int weight);
 /** @returns the answer to WM_CTLCOLOREDIT and WM_CTLCOLORSTATIC */

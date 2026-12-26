@@ -13,9 +13,6 @@ $Root = Split-Path -Parent $PSScriptRoot
 # shortcut: assumes MSYS2's default install location, derive it if someone installs it elsewhere.
 $Clang64 = 'C:\msys64\clang64'
 $env:PATH = "$Clang64\bin;$env:PATH"
-# Or a PKG_CONFIG_PATH set for another MSYS2 environment would bring in its GTK
-$env:PKG_CONFIG_PATH = ''
-$env:PKG_CONFIG_LIBDIR = "$Clang64\lib\pkgconfig;$Clang64\share\pkgconfig"
 
 $Warnings = @(
 	'-Wall', '-Werror', '-Wextra', '-Wpedantic', '-Wshadow', '-Wstrict-prototypes',
@@ -26,7 +23,7 @@ $Defines = @(
 	'-DARCH_WIN'
 )
 $Libraries = @(
-	'-luser32', '-lgdi32', '-lcomctl32', '-ldwmapi', '-ld2d1', '-ldwrite', '-lwindowscodecs', '-lole32', '-luuid', '-lnormaliz'
+	'-luser32', '-lgdi32', '-lcomctl32', '-ldwmapi', '-ld2d1', '-ldwrite', '-lwindowscodecs', '-lole32', '-luuid', '-lnormaliz', '-luxtheme'
 )
 
 # The compiler flags of a build mode; exits with a usage message for an unknown one.
@@ -45,13 +42,6 @@ function Get-Sources([string]$Directory) {
 	return @(Get-ChildItem -Path (Join-Path $Root $Directory) -Recurse -Filter '*.c' |
 		Where-Object { @('linux.c', 'macos.c') -notcontains $_.Name } |
 		ForEach-Object { $_.FullName })
-}
-
-# GTK's flags ('--cflags' or '--libs'), needed until every window is native. Its headers count as
-# system headers, so that our warnings do not apply to them.
-function Get-GtkFlags([string]$Kind) {
-	$flags = (Invoke-Native 'pkg-config' @($Kind, 'gtk4')) -split '\s+' | Where-Object { $_ }
-	return @($flags | ForEach-Object { $_ -replace '^-I', '-isystem' })
 }
 
 # Compiles the icon, manifest and flags into an object to link, and returns its path.

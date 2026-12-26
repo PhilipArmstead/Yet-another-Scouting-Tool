@@ -7,7 +7,7 @@
 #include "core/logger.h"
 
 #include <dwmapi.h>
-#include <gtk/gtk.h>
+#include <uxtheme.h>
 
 
 #define WINDOW_CLASS L"YastWindow"
@@ -33,13 +33,12 @@ static void paint(NativeWindow *window, HDC dc) {
 	if (!canvas_begin(dc, &client, window->dpi, window->type->isPage ? palette->page : palette->card)) {
 		return;
 	}
-	canvas_offset(-window->scroll);
+	canvas_offset(0.f, -window->scroll);
 	window->type->draw(window, nativeWindow_toDips(window, client.right));
 	canvas_end();
 }
 
-/** Fits the scroll bar and the controls to the window's size, and redraws it. */
-static void arrange(NativeWindow *window) {
+void nativeWindow_arrange(NativeWindow *window) {
 	RECT client;
 	GetClientRect(window->handle, &client);
 	window->type->draw(window, nativeWindow_toDips(window, client.right));
@@ -49,7 +48,7 @@ static void arrange(NativeWindow *window) {
 	const SCROLLINFO scroll = {
 		.cbSize = sizeof(scroll),
 		.fMask = SIF_RANGE | SIF_PAGE | SIF_POS,
-		.nMax = nativeWindow_toPixels(window, window->contentHeight) - 1,
+		.nMax = max(nativeWindow_toPixels(window, window->contentHeight) - 1, 0),
 		.nPage = (UINT)client.bottom,
 		.nPos = nativeWindow_toPixels(window, window->scroll),
 	};
@@ -64,7 +63,7 @@ static void arrange(NativeWindow *window) {
 
 static void scrollTo(NativeWindow *window, const float scroll) {
 	window->scroll = scroll;
-	arrange(window);
+	nativeWindow_arrange(window);
 }
 
 static void onScrollBar(NativeWindow *window, const WORD request) {
@@ -108,6 +107,11 @@ static void fitToContent(NativeWindow *window) {
 		width += GetSystemMetricsForDpi(SM_CXVSCROLL, window->dpi);
 	}
 
+	if (window->type->openWidth > 0.f) {
+		width = min(nativeWindow_toPixels(window, window->type->openWidth), work->right - work->left);
+		height = min(nativeWindow_toPixels(window, window->type->openHeight), work->bottom - work->top);
+	}
+
 	// Windows cascades new windows without knowing how big they will be
 	RECT place;
 	GetWindowRect(window->handle, &place);
@@ -118,7 +122,12 @@ static void fitToContent(NativeWindow *window) {
 	SetWindowPos(window->handle, NULL, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
+void nativeWindow_applyScrollBarTheme(HWND control) {
+	(void)SetWindowTheme(control, gameContext.options.darkMode ? L"DarkMode_Explorer" : L"Explorer", NULL);
+}
+
 static void applyTheme(const NativeWindow *window) {
+	nativeWindow_applyScrollBarTheme(window->handle);
 	// The documented attribute, then the number it had before Windows 10 2004
 	const BOOL isDark = gameContext.options.darkMode;
 	if (FAILED(DwmSetWindowAttribute(window->handle, 20, &isDark, sizeof(isDark)))) {
@@ -126,13 +135,31 @@ static void applyTheme(const NativeWindow *window) {
 	}
 }
 
+/** Scrolls the window that the control is in, if it has to for all of the control to be seen. */
+static void scrollIntoView(HWND control) {
+	NativeWindow *window = (NativeWindow *)GetWindowLongPtrW(GetParent(control), GWLP_USERDATA);
+	RECT client;
+	RECT place;
+	GetClientRect(window->handle, &client);
+	GetWindowRect(control, &place);
+	MapWindowPoints(NULL, window->handle, (POINT *)&place, 2);
+	if (window->contentHeight > nativeWindow_toDips(window, client.bottom)) {
+		if (place.top < 0) {
+			scrollTo(window, window->scroll + nativeWindow_toDips(window, place.top) - LINE_SCROLL);
+		} else if (place.bottom > client.bottom) {
+			scrollTo(window, window->scroll + nativeWindow_toDips(window, place.bottom - client.bottom) + LINE_SCROLL);
+		}
+	}
+}
+
 bool nativeWindow_handleKey(HWND window, const WPARAM key) {
+	HWND root = GetAncestor(window, GA_ROOT);
 	if (key == VK_F4 && GetKeyState(VK_MENU) < 0) {
-		g_application_quit(G_APPLICATION(gameContext.app));
+		PostQuitMessage(0);
 		return true;
 	}
 	if ((key == 'W' || key == VK_F4) && GetKeyState(VK_CONTROL) < 0) {
-		PostMessageW(window, WM_CLOSE, 0, 0);
+		PostMessageW(root, WM_CLOSE, 0, 0);
 		return true;
 	}
 
@@ -146,11 +173,12 @@ bool nativeWindow_handleKey(HWND window, const WPARAM key) {
 		case VK_END: request = SB_BOTTOM; break;
 		case VK_TAB: {
 			HWND focus = GetFocus();
-			HWND next = GetNextDlgTabItem(window, focus == window ? NULL : focus, GetKeyState(VK_SHIFT) < 0);
+			HWND next = GetNextDlgTabItem(root, focus == root ? NULL : focus, GetKeyState(VK_SHIFT) < 0);
 			if (next != NULL) {
 				// The outline around the focused control only shows once the keyboard is used
-				SendMessageW(window, WM_CHANGEUISTATE, MAKEWPARAM(UIS_CLEAR, UISF_HIDEFOCUS), 0);
+				SendMessageW(root, WM_CHANGEUISTATE, MAKEWPARAM(UIS_CLEAR, UISF_HIDEFOCUS), 0);
 				SetFocus(next);
+				scrollIntoView(next);
 			}
 			return true;
 		}
@@ -177,10 +205,18 @@ void nativeWindow_trackHover(HWND control, const UINT message) {
 }
 
 static void paintControl(HWND control, HDC dc, void (*draw)(HWND control, Box box)) {
-	const NativeWindow *window = (const NativeWindow *)GetWindowLongPtrW(GetParent(control), GWLP_USERDATA);
+	NativeWindow *window = (NativeWindow *)GetWindowLongPtrW(GetParent(control), GWLP_USERDATA);
 	RECT client;
 	GetClientRect(control, &client);
 	if (window != NULL && canvas_begin(dc, &client, window->dpi, canvas_getPalette()->page)) {
+		// Children can't be see-through, so what is behind them is drawn again
+		POINT corner = {0};
+		RECT behind;
+		MapWindowPoints(control, window->handle, &corner, 1);
+		GetClientRect(window->handle, &behind);
+		canvas_offset(-nativeWindow_toDips(window, corner.x), -nativeWindow_toDips(window, corner.y) - window->scroll);
+		window->type->draw(window, nativeWindow_toDips(window, behind.right));
+		canvas_offset(0.f, 0.f);
 		draw(control, (Box){0.f, 0.f, nativeWindow_toDips(window, client.right), nativeWindow_toDips(window, client.bottom)});
 		canvas_end();
 	}
@@ -202,6 +238,19 @@ bool nativeWindow_paintControl(
 		case WM_PRINTCLIENT: paintControl(control, (HDC)wParam, draw); return true;
 		default: return false;
 	}
+}
+
+void nativeWindow_placeControl(const NativeWindow *window, HWND control, const Box box) {
+	const int left = nativeWindow_toPixels(window, box.left);
+	const int top = nativeWindow_toPixels(window, box.top - window->scroll);
+	SetWindowPos(
+		control,
+		NULL,
+		left,
+		top,
+		nativeWindow_toPixels(window, box.right) - left,
+		nativeWindow_toPixels(window, box.bottom - window->scroll) - top,
+		SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 HFONT nativeWindow_createFont(const NativeWindow *window, const wchar_t *family, const float size, const int weight) {
@@ -237,7 +286,9 @@ static void destroy(NativeWindow *window) {
 			break;
 		}
 	}
-	window->type->destroy(window);
+	if (window->type->destroy != NULL) {
+		window->type->destroy(window);
+	}
 }
 
 static LRESULT CALLBACK handleMessage(HWND handle, const UINT message, const WPARAM wParam, const LPARAM lParam) {
@@ -264,7 +315,7 @@ static LRESULT CALLBACK handleMessage(HWND handle, const UINT message, const WPA
 		case WM_PRINTCLIENT: paint(window, (HDC)wParam); return 0;
 		case WM_SIZE:
 			if (wParam != SIZE_MINIMIZED) {
-				arrange(window);
+				nativeWindow_arrange(window);
 			}
 			return 0;
 		case WM_GETMINMAXINFO: {
@@ -288,14 +339,14 @@ static LRESULT CALLBACK handleMessage(HWND handle, const UINT message, const WPA
 				place->right - place->left,
 				place->bottom - place->top,
 				SWP_NOZORDER | SWP_NOACTIVATE);
-			arrange(window);
+			nativeWindow_arrange(window);
 			return 0;
 		}
 		case WM_VSCROLL: onScrollBar(window, LOWORD(wParam)); return 0;
 		case WM_MOUSEWHEEL:
 			scrollTo(window, window->scroll - (float)GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA * LINE_SCROLL * 2.f);
 			return 0;
-		case WM_LBUTTONDOWN: SetFocus(handle); return 0; // takes it off the controls
+		case WM_LBUTTONDOWN: SetFocus(GetAncestor(handle, GA_ROOT)); return 0; // takes it off the controls
 		case WM_KEYDOWN:
 		case WM_SYSKEYDOWN:
 			if (nativeWindow_handleKey(handle, wParam)) {
@@ -354,6 +405,30 @@ bool nativeWindow_create(NativeWindow *window, const NativeWindowType *type) {
 	return true;
 }
 
+bool nativeWindow_createChild(NativeWindow *window, const NativeWindowType *type, HWND parent) {
+	window->type = type;
+	window->dpi = GetDpiForWindow(parent);
+	window->handle = CreateWindowExW(
+		WS_EX_CONTROLPARENT,
+		WINDOW_CLASS,
+		NULL,
+		WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_VSCROLL,
+		0,
+		0,
+		0,
+		0,
+		parent,
+		NULL,
+		GetModuleHandleW(NULL),
+		NULL);
+	if (window->handle == NULL) {
+		LOG_ERROR("Could not create part of a window (%lu)", GetLastError());
+		return false;
+	}
+	SetWindowLongPtrW(window->handle, GWLP_USERDATA, (LONG_PTR)window);
+	return true;
+}
+
 void nativeWindow_open(NativeWindow *window, const WindowType type) {
 	SetWindowLongPtrW(window->handle, GWLP_USERDATA, (LONG_PTR)window);
 	SendMessageW(window->handle, WM_CHANGEUISTATE, MAKEWPARAM(UIS_SET, UISF_HIDEFOCUS), 0);
@@ -368,7 +443,7 @@ void nativeWindow_open(NativeWindow *window, const WindowType type) {
 
 void nativeWindow_refresh(NativeWindow *window) {
 	applyTheme(window);
-	arrange(window);
+	nativeWindow_arrange(window);
 
 	// New data can need more room, such as a longer name
 	RECT client;

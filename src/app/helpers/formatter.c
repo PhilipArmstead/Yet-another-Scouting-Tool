@@ -78,24 +78,13 @@ void formatter_printCurrency(char *outString) {
 #define QUALITY_RAMP_MAX_LUMINANCE_ON_LIGHT 0.1833f
 
 static RGB qualityRamp[QUALITY_RAMP_STEPS];
-static char qualityRampHex[QUALITY_RAMP_STEPS][8];
 
 void formatter_init(void) {
 	const bool capLuminanceForLightBackground = !gameContext.options.darkMode;
 
 	for (uint16_t i = 0; i < QUALITY_RAMP_STEPS; ++i) {
 		const RGB hue = hueToRgb((float)i);
-		const RGB rgb = capLuminanceForLightBackground ? capLuminance(hue, QUALITY_RAMP_MAX_LUMINANCE_ON_LIGHT) : hue;
-
-		qualityRamp[i] = rgb;
-		snprintf(
-			qualityRampHex[i],
-			sizeof(qualityRampHex[i]),
-			"#%02x%02x%02x",
-			(uint8_t)roundf(rgb.r * 255.f),
-			(uint8_t)roundf(rgb.g * 255.f),
-			(uint8_t)roundf(rgb.b * 255.f)
-		);
+		qualityRamp[i] = capLuminanceForLightBackground ? capLuminance(hue, QUALITY_RAMP_MAX_LUMINANCE_ON_LIGHT) : hue;
 	}
 }
 
@@ -116,30 +105,7 @@ RGB formatter_ratingColour(const float rating) {
 }
 
 /**
- * Returns a string containing your rating, colourised from -MAX_RATING_VALUE to MAX_RATING_VALUE, or an
- * empty one for CANNOT_PLAY_ROLE
- * @param rating
- * @param outString - should be at least FORMATTER_RATING_SIZE bytes
- */
-void formatter_formatRating(const float rating, char *outString) {
-	if (rating == CANNOT_PLAY_ROLE) {
-		outString[0] = '\0';
-		return;
-	}
-
-	snprintf(
-		outString,
-		FORMATTER_RATING_SIZE,
-		"<span foreground=\"%s\">%+.2f</span>",
-		qualityRampHex[quantiseRating(rating)],
-		rating
-	);
-}
-
-/**
- * Same value, no colour. Pango attributes beat CSS, so a coloured rating would ignore the selected
- * row's foreground and leave dark green sitting on the dark blue selection fill. Callers switch to
- * this while the row is selected and let the stylesheet pick the colour.
+ * Returns a string containing your rating, or an empty one for CANNOT_PLAY_ROLE
  * @param rating
  * @param outString - should be at least FORMATTER_RATING_PLAIN_SIZE bytes
  */

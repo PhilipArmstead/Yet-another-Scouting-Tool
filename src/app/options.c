@@ -381,11 +381,6 @@ static void reloadOptions(void) {
 
 	// The rating colours depend on the palette
 	formatter_init();
-	ui_loadStylesheet(
-		gameContext.options.darkMode ? "styles-dark.css" : "styles-light.css",
-		GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1
-	);
-
 	ui_refreshAllWindows();
 }
 

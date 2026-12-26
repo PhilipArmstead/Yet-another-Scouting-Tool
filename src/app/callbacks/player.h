@@ -3,9 +3,4 @@
 
 #pragma once
 
-#include "app/builder-callback.h"
-
-#include <gtk/gtk.h>
-
-
-BUILDER_CALLBACK void callbacks_onShowCurrentPlayer(void);
+void callbacks_onShowCurrentPlayer(void);

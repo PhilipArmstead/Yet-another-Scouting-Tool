@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "cache.h"
-#include "app/callbacks.h"
 #include "app/config.h"
 #include "app/injury-names.h"
 #include "app/manager.h"
@@ -19,6 +18,7 @@
 
 #include <process.h>
 #include <stdatomic.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <windows.h>
 

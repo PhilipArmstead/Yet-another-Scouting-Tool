@@ -33,6 +33,29 @@ typedef struct {
 	HDC dc;
 } Picture;
 
+// WM_PRINT would draw the controls too, but offset by the window's frame
+static void drawChildren(HWND window, HDC target) {
+	for (HWND child = GetWindow(window, GW_CHILD); child != NULL; child = GetWindow(child, GW_HWNDNEXT)) {
+		if (!(GetWindowLongW(child, GWL_STYLE) & WS_VISIBLE)) {
+			continue;
+		}
+		RECT place;
+		RECT client;
+		POINT corner = {0};
+		GetClientRect(child, &client);
+		MapWindowPoints(child, window, &corner, 1);
+		SetRect(&place, corner.x, corner.y, corner.x + client.right, corner.y + client.bottom);
+		HDC dc = CreateCompatibleDC(target);
+		HBITMAP bitmap = CreateCompatibleBitmap(target, client.right, client.bottom);
+		SelectObject(dc, bitmap);
+		SendMessageW(child, WM_PRINTCLIENT, (WPARAM)dc, PRF_CLIENT | PRF_ERASEBKGND);
+		drawChildren(child, dc);
+		BitBlt(target, place.left, place.top, client.right, client.bottom, dc, 0, 0, SRCCOPY);
+		DeleteDC(dc);
+		DeleteObject(bitmap);
+	}
+}
+
 // Draws the window as it would look on screen, wherever it is and whatever covers it
 static Picture takePicture(HWND window) {
 	RECT client;
@@ -52,19 +75,7 @@ static Picture takePicture(HWND window) {
 	picture.pixels = bits;
 	SelectObject(picture.dc, picture.bitmap);
 	SendMessageW(window, WM_PRINTCLIENT, (WPARAM)picture.dc, PRF_CLIENT);
-	// WM_PRINT would draw the controls too, but offset by the window's frame
-	for (HWND child = GetWindow(window, GW_CHILD); child != NULL; child = GetWindow(child, GW_HWNDNEXT)) {
-		RECT place;
-		GetWindowRect(child, &place);
-		MapWindowPoints(NULL, window, (POINT *)&place, 2);
-		HDC dc = CreateCompatibleDC(picture.dc);
-		HBITMAP bitmap = CreateCompatibleBitmap(picture.dc, place.right - place.left, place.bottom - place.top);
-		SelectObject(dc, bitmap);
-		SendMessageW(child, WM_PRINTCLIENT, (WPARAM)dc, PRF_CLIENT | PRF_ERASEBKGND);
-		BitBlt(picture.dc, place.left, place.top, place.right - place.left, place.bottom - place.top, dc, 0, 0, SRCCOPY);
-		DeleteDC(dc);
-		DeleteObject(bitmap);
-	}
+	drawChildren(window, picture.dc);
 	GdiFlush();
 	return picture;
 }

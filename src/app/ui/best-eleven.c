@@ -578,13 +578,9 @@ static void arrange(NativeWindow *window) {
 		const float top = i < SPINNER_MIN_CONDITION ? AGE_TOP : CONDITION_TOP;
 		spinner_place(&eleven->spinners[i], window, left + (i % 2 ? MAX_SPINNER_LEFT : 0.f), top);
 	}
-	MoveWindow(
-		eleven->excludeInjured,
-		nativeWindow_toPixels(window, left + 4.f),
-		nativeWindow_toPixels(window, EXCLUDE_TOP - window->scroll),
-		nativeWindow_toPixels(window, toggle_measureCheckBox(EXCLUDE_TEXT)),
-		nativeWindow_toPixels(window, EXCLUDE_HEIGHT),
-		TRUE);
+	const float width = toggle_measureCheckBox(EXCLUDE_TEXT, TEXT_LABEL);
+	const Box exclude = {left + 4.f, EXCLUDE_TOP, left + 4.f + width, EXCLUDE_TOP + EXCLUDE_HEIGHT};
+	nativeWindow_placeControl(window, eleven->excludeInjured, exclude);
 	tips_place(&eleven->tips, window);
 }
 
@@ -713,7 +709,7 @@ void ui_createBestElevenWindow(void) {
 	spinner_create(&eleven->spinners[SPINNER_MAX_AGE], handle, 14, 50, 50);
 	spinner_create(&eleven->spinners[SPINNER_MIN_CONDITION], handle, 0, 100, 80);
 	spinner_create(&eleven->spinners[SPINNER_MAX_CONDITION], handle, 0, 100, 100);
-	eleven->excludeInjured = toggle_createCheckBox(handle, 2, EXCLUDE_TEXT, true);
+	eleven->excludeInjured = toggle_createCheckBox(handle, 2, EXCLUDE_TEXT, true, TEXT_LABEL);
 	tips_create(&eleven->tips, &eleven->window);
 	applyFont(eleven);
 	updateFormations(eleven);

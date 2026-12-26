@@ -3,11 +3,8 @@
 
 #pragma once
 
-#include <gtk/gtk.h>
-
 #include "app/types.h"
 
 
-void nationalitySearch_init(void);
-void callbacks_onNationalityChange(GtkEditable *editable, const SearchDatalist *datalist);
-void callbacks_onNationalitySelected(const GtkListBox *box, GtkListBoxRow *row, const SearchDatalist *datalist);
+/** Finds the nations whose name or code matches, in the order of their names. @returns how many */
+uint64_t nationalitySearch_find(const char *searchValue, uint64_t indices[NATIONALITY_SEARCH_LIMIT]);

@@ -31,6 +31,7 @@ typedef enum {
 	TEXT_NAME,
 	TEXT_LABEL,
 	TEXT_LEAD,
+	TEXT_SECTION,
 	TEXT_CAPTION, // spaced out, for headings in capitals
 	TEXT_VITAL,
 	TEXT_HEADING,
@@ -50,9 +51,17 @@ typedef enum {
 #define TITLE_FONT_FAMILY L"Segoe UI Black"
 #define TITLE_FONT_SIZE 26.67f
 
-/** The colours of layouts/styles-{light,dark}.css that native windows use. */
 typedef struct {
 	Colour page;
+	Colour topbar;
+	Colour sidebar;
+	Colour border;
+	Colour entry;
+	Colour button;
+	Colour buttonHover;
+	Colour chip;
+	Colour dim;
+	Colour muted;
 	Colour card;
 	Colour cardBorder;
 	Colour header;
@@ -95,9 +104,10 @@ bool canvas_begin(HDC dc, const RECT *client, UINT dpi, Colour background);
 void canvas_end(void);
 
 // The rest draw between canvas_begin() and canvas_end(), and do nothing outside them.
-void canvas_offset(float y);
+void canvas_offset(float x, float y);
 void canvas_fillBox(Box box, float radius, Colour colour);
 void canvas_strokeBox(Box box, float radius, Colour colour);
+void canvas_strokeCircle(float x, float y, float radius, float thickness, Colour colour);
 void canvas_drawText(TextStyle style, const char *text, Box box, TextAlign align, Colour colour);
 void canvas_drawIcon(IconId id, float x, float y, Colour colour);
 void canvas_drawFlag(const char *nationCode, float x, float y, float size);

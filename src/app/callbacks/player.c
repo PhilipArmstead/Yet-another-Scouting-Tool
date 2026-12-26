@@ -13,7 +13,7 @@ extern ProcessContext processContext;
 
 static void showPlayerById(uint64_t uniqueId);
 
-BUILDER_CALLBACK void callbacks_onShowCurrentPlayer(void) {
+void callbacks_onShowCurrentPlayer(void) {
 #ifndef MOCKS_MODE
 	if (processContext.handle == NULL) {
 		LOG_ERROR("Process handle is NULL, cannot read current player");

@@ -3,17 +3,7 @@
 
 #pragma once
 
-#include <gtk/gtk.h>
-
-#include "app/builder-callback.h"
-#include "app/types.h"
-
-
-void clubSearch_init(void);
-BUILDER_CALLBACK void callbacks_onShowMyClub(void);
-void callbacks_OnClubNameChange(GtkEditable *editable, SearchDatalist *dataList);
-void callbacks_onClubNameSelected(
-	const GtkListBox *box,
-	GtkListBoxRow *row,
-	const SearchDatalist *dataList
-);
+/** Looks for clubs on another thread, which gives what it finds to playerSearch_showClubs(). */
+void clubSearch_start(const char *searchValue);
+/** Drops whatever is still being looked for. */
+void clubSearch_cancel(void);

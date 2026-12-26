@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "spinner.h"
-#include "app/ui/canvas.h"
+#include "app/ui/entry.h"
 
 #include <commctrl.h>
 #include <stdio.h>
@@ -13,20 +13,11 @@
 #define EDIT_WIDTH 41.f // up to the first button
 #define BUTTON_WIDTH 35.f
 #define EDIT_PADDING 7.f
-#define TEXT_HEIGHT 16.f
 #define PAGE_STEP 5
-
-static void drawFrame(const Spinner *spinner, const float x, const float y) {
-	const Palette *palette = canvas_getPalette();
-	const Box box = {x, y, x + SPINNER_WIDTH, y + SPINNER_HEIGHT};
-	canvas_fillBox(box, 5.f, palette->control);
-	canvas_strokeBox(box, 5.f, GetFocus() == spinner->edit ? palette->focus : palette->controlBorder);
-}
 
 static void drawButtons(HWND upDown, const Box box) {
 	const Palette *palette = canvas_getPalette();
 	const Spinner *spinner = (const Spinner *)GetWindowLongPtrW(upDown, GWLP_USERDATA);
-	drawFrame(spinner, -EDIT_WIDTH, -1.f); // again, for the corners these cover
 
 	RECT client;
 	POINT mouse;
@@ -86,18 +77,10 @@ static LRESULT CALLBACK handleEditMessage(
 	(void)id;
 	switch (message) {
 		case WM_SETFOCUS:
-		case WM_KILLFOCUS:
-			InvalidateRect(parent, NULL, FALSE); // the frame changes colour
-			InvalidateRect(spinner->upDown, NULL, FALSE);
-			if (message == WM_SETFOCUS && GetKeyState(VK_TAB) < 0) {
-				PostMessageW(edit, EM_SETSEL, 0, -1);
-			}
-			break;
+		case WM_KILLFOCUS: InvalidateRect(spinner->upDown, NULL, FALSE); break; // it covers part of the frame
 		case WM_KEYDOWN:
 		case WM_SYSKEYDOWN:
 			switch (wParam) {
-				case VK_HOME:
-				case VK_END: return DefSubclassProc(edit, message, wParam, lParam);
 				case VK_UP:
 				case VK_DOWN:
 				case VK_PRIOR:
@@ -110,17 +93,7 @@ static LRESULT CALLBACK handleEditMessage(
 						SendMessageW(parent, WM_HSCROLL, SB_ENDSCROLL, (LPARAM)spinner->upDown);
 					}
 					return 0;
-				default:
-					if (nativeWindow_handleKey(parent, wParam)) {
-						return 0;
-					}
-					break;
-			}
-			break;
-		case WM_CHAR:
-			// These did their work as key presses, and the edit would only complain that they aren't digits
-			if (wParam == '\t' || wParam == '\r' || wParam == 'W' - '@') {
-				return 0;
+				default: break;
 			}
 			break;
 		default: break;
@@ -131,18 +104,7 @@ static LRESULT CALLBACK handleEditMessage(
 void spinner_create(Spinner *spinner, HWND parent, const int min, const int max, const int value) {
 	HINSTANCE instance = GetModuleHandleW(NULL);
 	*spinner = (Spinner){.min = min, .max = max, .value = value};
-	spinner->edit = CreateWindowW(
-		L"EDIT",
-		L"",
-		WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_NUMBER | ES_AUTOHSCROLL,
-		0,
-		0,
-		0,
-		0,
-		parent,
-		NULL,
-		instance,
-		NULL);
+	spinner->edit = entry_create(parent, 0, ES_NUMBER, NULL);
 	SendMessageW(spinner->edit, EM_LIMITTEXT, 3, 0);
 
 	const INITCOMMONCONTROLSEX controls = {.dwSize = sizeof(controls), .dwICC = ICC_UPDOWN_CLASS};
@@ -166,35 +128,26 @@ void spinner_create(Spinner *spinner, HWND parent, const int min, const int max,
 	SendMessageW(spinner->upDown, UDM_SETPOS32, 0, value);
 	SetWindowLongPtrW(spinner->upDown, GWLP_USERDATA, (LONG_PTR)spinner);
 	SetWindowSubclass(spinner->upDown, handleButtonsMessage, 0, 0);
-	SetWindowSubclass(spinner->edit, handleEditMessage, 0, (DWORD_PTR)spinner);
+	SetWindowSubclass(spinner->edit, handleEditMessage, 1, (DWORD_PTR)spinner);
 	step(spinner, 0);
 }
 
 void spinner_setFont(const Spinner *spinner, HFONT font) {
-	SendMessageW(spinner->edit, WM_SETFONT, (WPARAM)font, FALSE);
-	SendMessageW(spinner->edit, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, 0);
+	entry_setFont(spinner->edit, font);
 }
 
 void spinner_place(const Spinner *spinner, const NativeWindow *window, const float x, const float y) {
-	const float top = y - window->scroll;
-	MoveWindow(
-		spinner->edit,
-		nativeWindow_toPixels(window, x + EDIT_PADDING),
-		nativeWindow_toPixels(window, top + (SPINNER_HEIGHT - TEXT_HEIGHT) * .5f),
-		nativeWindow_toPixels(window, EDIT_WIDTH - EDIT_PADDING - 2.f),
-		nativeWindow_toPixels(window, TEXT_HEIGHT),
-		TRUE);
-	MoveWindow(
-		spinner->upDown,
-		nativeWindow_toPixels(window, x + EDIT_WIDTH),
-		nativeWindow_toPixels(window, top + 1.f),
-		nativeWindow_toPixels(window, BUTTON_WIDTH * 2.f),
-		nativeWindow_toPixels(window, SPINNER_HEIGHT - 2.f),
-		TRUE);
+	const float buttonsLeft = x + EDIT_WIDTH;
+	const float bottom = y + SPINNER_HEIGHT;
+	entry_place(spinner->edit, window, (Box){x, y, buttonsLeft, bottom}, EDIT_PADDING, 2.f);
+	const Box buttons = {buttonsLeft, y + 1.f, buttonsLeft + BUTTON_WIDTH * 2.f, bottom - 1.f};
+	nativeWindow_placeControl(window, spinner->upDown, buttons);
 }
 
 void spinner_draw(const Spinner *spinner, const float x, const float y) {
-	drawFrame(spinner, x, y);
+	const Palette *palette = canvas_getPalette();
+	const Box box = {x, y, x + SPINNER_WIDTH, y + SPINNER_HEIGHT};
+	entry_draw(spinner->edit, box, palette->control, palette->controlBorder);
 }
 
 bool spinner_update(Spinner *spinner) {

@@ -5,7 +5,6 @@
 
 #include <float.h>
 
-#define RESOURCE_BASE "/com/philarmstead/yast"
 
 #define MINIMUM_POSITIONAL_PROFICIENCY 15
 // Ratings are coloured on a scale from -MAX_RATING_VALUE to MAX_RATING_VALUE
