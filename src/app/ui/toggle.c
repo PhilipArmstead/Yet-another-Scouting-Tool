@@ -7,22 +7,36 @@
 
 #include <commctrl.h>
 
-#define TOGGLE_TEXT_LENGTH 8
+#define TOGGLE_TEXT_LENGTH 32
+#define CHECK_SIZE 16.f
 
-static bool isUnderMouse(HWND toggle) {
-	POINT mouse;
-	RECT place;
-	GetCursorPos(&mouse);
-	GetWindowRect(toggle, &place);
-	return PtInRect(&place, mouse) && WindowFromPoint(mouse) == toggle;
+static bool isFocusShown(HWND toggle) {
+	return GetFocus() == toggle && !(SendMessageW(toggle, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS);
 }
 
-static void paint(HWND toggle, HDC dc) {
-	RECT client;
-	GetClientRect(toggle, &client);
-	const UINT dpi = GetDpiForWindow(toggle);
+static void drawCheckBox(HWND toggle, const char *text, const Box box) {
 	const Palette *palette = canvas_getPalette();
-	if (!canvas_begin(dc, &client, dpi, palette->page)) {
+	const float top = floorf((box.bottom - CHECK_SIZE) * .5f);
+	const Box check = {0.f, top, CHECK_SIZE, top + CHECK_SIZE};
+	const bool isChecked = toggle_isChecked(toggle);
+	canvas_fillBox(check, 3.f, isChecked ? 0x3584e4ff : palette->control);
+	canvas_strokeBox(check, 3.f, isChecked ? 0x1b6accff : palette->controlBorder);
+	if (isChecked) {
+		canvas_drawIcon(ICON_CHECK, 3.f, top + 4.f, 0xffffffff);
+	}
+	const Box label = {CHECK_SIZE + 4.f, 0.f, box.right, box.bottom};
+	canvas_drawText(TEXT_LABEL, text, label, ALIGN_LEFT, palette->text);
+	if (isFocusShown(toggle)) {
+		canvas_strokeBox(box, 3.f, palette->focus);
+	}
+}
+
+static void draw(HWND toggle, const Box box) {
+	const Palette *palette = canvas_getPalette();
+	char text[TOGGLE_TEXT_LENGTH];
+	GetWindowTextA(toggle, text, sizeof(text)); // always ASCII
+	if (!(GetWindowLongW(toggle, GWL_STYLE) & BS_PUSHLIKE)) {
+		drawCheckBox(toggle, text, box);
 		return;
 	}
 
@@ -33,21 +47,17 @@ static void paint(HWND toggle, HDC dc) {
 		fill = 0xf2f2f2ff;
 		border = 0xffffffff;
 		colour = 0x0b3d25ff;
-	} else if (isUnderMouse(toggle)) {
+	} else if (nativeWindow_isUnderMouse(toggle)) {
 		fill = 0x000000a6;
 		border = 0xffffffff;
 	}
-	if (GetFocus() == toggle && !(SendMessageW(toggle, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS)) {
+	if (isFocusShown(toggle)) {
 		border = palette->link;
 	}
 
-	char text[TOGGLE_TEXT_LENGTH];
-	GetWindowTextA(toggle, text, sizeof(text)); // position codes are ASCII
-	const Box box = {0.f, 0.f, (float)client.right * 96.f / (float)dpi, (float)client.bottom * 96.f / (float)dpi};
 	canvas_fillBox(box, 4.f, fill);
 	canvas_strokeBox(box, 4.f, border);
 	canvas_drawText(TEXT_TOGGLE, text, box, ALIGN_CENTRE, colour);
-	canvas_end();
 }
 
 static LRESULT CALLBACK handleMessage(
@@ -59,15 +69,11 @@ static LRESULT CALLBACK handleMessage(
 	const DWORD_PTR data) {
 	(void)id;
 	(void)data;
+	if (nativeWindow_paintControl(toggle, message, wParam, draw)) {
+		return 0;
+	}
+	nativeWindow_trackHover(toggle, message);
 	switch (message) {
-		case WM_ERASEBKGND: return 1; // paint() covers everything
-		case WM_PAINT: {
-			PAINTSTRUCT ps;
-			paint(toggle, BeginPaint(toggle, &ps));
-			EndPaint(toggle, &ps);
-			return 0;
-		}
-		case WM_PRINTCLIENT: paint(toggle, (HDC)wParam); return 0;
 		case BM_SETSTATE:
 		case BM_SETCHECK:
 		case WM_SETFOCUS:
@@ -85,17 +91,6 @@ static LRESULT CALLBACK handleMessage(
 			}
 			return result;
 		}
-		case WM_MOUSEMOVE: {
-			TRACKMOUSEEVENT track = {.cbSize = sizeof(track), .dwFlags = TME_QUERY};
-			TrackMouseEvent(&track);
-			if (track.hwndTrack != toggle || !(track.dwFlags & TME_LEAVE)) { // it has only just come in
-				track = (TRACKMOUSEEVENT){.cbSize = sizeof(track), .dwFlags = TME_LEAVE, .hwndTrack = toggle};
-				TrackMouseEvent(&track);
-				InvalidateRect(toggle, NULL, FALSE);
-			}
-			break;
-		}
-		case WM_MOUSELEAVE: InvalidateRect(toggle, NULL, FALSE); break;
 		case WM_KEYDOWN:
 		case WM_SYSKEYDOWN:
 			if (nativeWindow_handleKey(GetParent(toggle), wParam)) {
@@ -107,11 +102,11 @@ static LRESULT CALLBACK handleMessage(
 	return DefSubclassProc(toggle, message, wParam, lParam);
 }
 
-HWND toggle_create(HWND parent, const WORD id, const char *text, const bool isChecked) {
+static HWND create(HWND parent, const WORD id, const char *text, const bool isChecked, const DWORD style) {
 	HWND toggle = CreateWindowA(
 		"BUTTON",
 		text,
-		WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX | BS_PUSHLIKE,
+		WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX | style,
 		0,
 		0,
 		0,
@@ -123,6 +118,18 @@ HWND toggle_create(HWND parent, const WORD id, const char *text, const bool isCh
 	SetWindowSubclass(toggle, handleMessage, 0, 0);
 	SendMessageW(toggle, BM_SETCHECK, isChecked ? BST_CHECKED : BST_UNCHECKED, 0);
 	return toggle;
+}
+
+HWND toggle_create(HWND parent, const WORD id, const char *text, const bool isChecked) {
+	return create(parent, id, text, isChecked, BS_PUSHLIKE);
+}
+
+HWND toggle_createCheckBox(HWND parent, const WORD id, const char *text, const bool isChecked) {
+	return create(parent, id, text, isChecked, 0);
+}
+
+float toggle_measureCheckBox(const char *text) {
+	return CHECK_SIZE + 4.f + canvas_measureText(TEXT_LABEL, text) + 4.f;
 }
 
 bool toggle_isChecked(HWND toggle) {

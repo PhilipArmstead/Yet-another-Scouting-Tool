@@ -10,6 +10,7 @@
 #include "app/ui.h"
 #include "app/ui/canvas.h"
 #include "app/ui/native-window.h"
+#include "app/ui/tips.h"
 #include "core/logger.h"
 
 #include <commctrl.h>
@@ -27,7 +28,6 @@
 #define HEADING_HEIGHT 14.f
 #define ROW_HEIGHT 23.f
 #define ROLE_VALUE_GAP 12.f
-#define MAX_TIPS (4 + 3 + ROLE_COUNT)
 
 typedef struct {
 	const char *name;
@@ -121,20 +121,13 @@ static const char *const roleNames[ROLE_COUNT] = {
 	[ROLE_ADVANCED_FORWARD] = "Advanced Forward",
 };
 
-typedef struct {
-	Box box;
-	char text[112];
-} Tip;
-
 /** Owned by the window: created with it, and freed when it is destroyed. */
 typedef struct {
 	NativeWindow window;
 	PlayerSnapshot *snapshot;
 	HWND nameEdit; // read-only, so that the name can be selected and copied
-	HWND tooltip;
 	HFONT nameFont;
-	Tip tips[MAX_TIPS];
-	uint8_t tipCount;
+	Tips tips;
 } PlayerInfo;
 
 static void getName(const Player *player, char *out, const size_t size) {
@@ -151,18 +144,6 @@ static const char *getClubName(const Player *player) {
 	}
 	const Club *club = entities_getClub(player->clubIndex);
 	return club != NULL ? club->name : "";
-}
-
-__attribute__((format(printf, 3, 4))) static void addTip(PlayerInfo *info, const Box box, const char *format, ...) {
-	if (info->tipCount == MAX_TIPS) {
-		return;
-	}
-	Tip *tip = &info->tips[info->tipCount++];
-	tip->box = box;
-	va_list args;
-	va_start(args, format);
-	vsnprintf(tip->text, sizeof(tip->text), format, args);
-	va_end(args);
 }
 
 /** Draws text from `x` on and returns where it ends. */
@@ -205,7 +186,7 @@ static float drawHeader(PlayerInfo *info, const Player *player, const float righ
 		}
 		const float y = top + 12.f;
 		canvas_drawFlag(nation->code, x, y, FLAG_SIZE);
-		addTip(info, (Box){x, y, x + FLAG_SIZE, y + FLAG_SIZE}, "%s", nation->name);
+		tips_add(&info->tips, (Box){x, y, x + FLAG_SIZE, y + FLAG_SIZE}, "%s", nation->name);
 		x += FLAG_SIZE + 4.f;
 	}
 	const float nameRight = x;
@@ -279,7 +260,7 @@ static void drawQualityIcon(
 	const uint8_t value) {
 	const IconShape shape = icons_getShape(id);
 	canvas_drawIcon(id, x, y, canvas_toColour(formatter_qualityColour(quality)));
-	addTip(info, (Box){x, y, x + shape.width, y + shape.height}, "%s: %d", name, value);
+	tips_add(&info->tips, (Box){x, y, x + shape.width, y + shape.height}, "%s: %d", name, value);
 }
 
 static void drawPanel(PlayerInfo *info, const Player *player, const float right, const float y) {
@@ -402,8 +383,8 @@ static float drawRoles(PlayerInfo *info, const Player *player, const float left,
 		const Box box = {left, y, right, y + 20.f};
 		canvas_drawText(TEXT_HEADING, roleNames[player->ratings[i].role], box, ALIGN_LEFT, palette->text);
 		canvas_drawText(TEXT_HEADING, value, box, ALIGN_RIGHT, palette->role);
-		addTip(
-			info,
+		tips_add(
+			&info->tips,
 			box,
 			"Expected change in the team's goal difference per match, against a player with 10 in every attribute");
 		y += 28.f;
@@ -430,7 +411,7 @@ static void draw(NativeWindow *window, const float width) {
 	PlayerInfo *info = (PlayerInfo *)window;
 	const Player *player = &info->snapshot->players[0];
 	const float right = width - PADDING;
-	info->tipCount = 0;
+	info->tips.count = 0;
 
 	const float headerWidth = drawHeader(info, player, right);
 	const float pillWidth = fmaxf(
@@ -499,30 +480,6 @@ static void draw(NativeWindow *window, const float width) {
 	window->contentHeight = fmaxf(fmaxf(firstBottom, secondBottom), thirdBottom) + PADDING - 4.f;
 }
 
-static void placeTips(const PlayerInfo *info) {
-	// Windows keeps the text of each tip but wants its box moved whenever the content is
-	const NativeWindow *window = &info->window;
-	for (uint8_t i = 0; i < MAX_TIPS; ++i) {
-		TOOLINFOW tool = {.cbSize = sizeof(tool), .hwnd = window->handle, .uId = i};
-		SendMessageW(info->tooltip, TTM_DELTOOLW, 0, (LPARAM)&tool);
-		if (i >= info->tipCount) {
-			continue;
-		}
-		wchar_t text[ARRAYSIZE(info->tips[i].text)];
-		MultiByteToWideChar(CP_UTF8, 0, info->tips[i].text, -1, text, ARRAYSIZE(text));
-		const Box *box = &info->tips[i].box;
-		tool.uFlags = TTF_SUBCLASS;
-		tool.lpszText = text;
-		tool.rect = (RECT){
-			.left = nativeWindow_toPixels(window, box->left),
-			.top = nativeWindow_toPixels(window, box->top - window->scroll),
-			.right = nativeWindow_toPixels(window, box->right),
-			.bottom = nativeWindow_toPixels(window, box->bottom - window->scroll),
-		};
-		SendMessageW(info->tooltip, TTM_ADDTOOLW, 0, (LPARAM)&tool);
-	}
-}
-
 static void arrange(NativeWindow *window) {
 	const PlayerInfo *info = (const PlayerInfo *)window;
 	char name[PERSON_FORENAME_LENGTH + PERSON_SURNAME_LENGTH + 2];
@@ -534,26 +491,12 @@ static void arrange(NativeWindow *window) {
 		nativeWindow_toPixels(window, canvas_measureText(TEXT_TITLE, name) + 8.f),
 		nativeWindow_toPixels(window, NAME_HEIGHT),
 		TRUE);
-	placeTips(info);
+	tips_place(&info->tips, window);
 }
 
 static void applyFont(PlayerInfo *info) {
 	HFONT previous = info->nameFont;
-	info->nameFont = CreateFontW(
-		-nativeWindow_toPixels(&info->window, TITLE_FONT_SIZE),
-		0,
-		0,
-		0,
-		FW_BLACK,
-		FALSE,
-		FALSE,
-		FALSE,
-		DEFAULT_CHARSET,
-		OUT_DEFAULT_PRECIS,
-		CLIP_DEFAULT_PRECIS,
-		CLEARTYPE_QUALITY,
-		VARIABLE_PITCH | FF_SWISS,
-		TITLE_FONT_FAMILY);
+	info->nameFont = nativeWindow_createFont(&info->window, TITLE_FONT_FAMILY, TITLE_FONT_SIZE, FW_BLACK);
 	SendMessageW(info->nameEdit, WM_SETFONT, (WPARAM)info->nameFont, FALSE);
 	SendMessageW(info->nameEdit, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, 0);
 	if (previous != NULL) {
@@ -571,10 +514,7 @@ static bool handleMessage(
 	switch (message) {
 		case WM_CTLCOLORSTATIC: { // the name; read-only edits count as static
 			const Palette *palette = canvas_getPalette();
-			SetTextColor((HDC)wParam, canvas_toColorRef(palette->title));
-			SetBkColor((HDC)wParam, canvas_toColorRef(palette->card));
-			SetDCBrushColor((HDC)wParam, canvas_toColorRef(palette->card));
-			*result = (LRESULT)GetStockObject(DC_BRUSH);
+			*result = nativeWindow_colourEdit((HDC)wParam, palette->title, palette->card);
 			return true;
 		}
 		case WM_DPICHANGED:
@@ -653,7 +593,6 @@ void ui_createPlayerInfoWindow(const Player *player) {
 		return;
 	}
 
-	HINSTANCE instance = GetModuleHandleW(NULL);
 	info->nameEdit = CreateWindowW(
 		L"EDIT",
 		L"",
@@ -664,24 +603,10 @@ void ui_createPlayerInfoWindow(const Player *player) {
 		0,
 		info->window.handle,
 		NULL,
-		instance,
+		GetModuleHandleW(NULL),
 		NULL);
 	SetWindowSubclass(info->nameEdit, handleNameMessage, 0, 0);
-	const INITCOMMONCONTROLSEX controls = {.dwSize = sizeof(controls), .dwICC = ICC_BAR_CLASSES};
-	InitCommonControlsEx(&controls);
-	info->tooltip = CreateWindowExW(
-		WS_EX_TOPMOST,
-		TOOLTIPS_CLASSW,
-		NULL,
-		WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP,
-		CW_USEDEFAULT,
-		CW_USEDEFAULT,
-		CW_USEDEFAULT,
-		CW_USEDEFAULT,
-		info->window.handle,
-		NULL,
-		instance,
-		NULL);
+	tips_create(&info->tips, &info->window);
 	applyFont(info);
 	updateName(info);
 	nativeWindow_open(&info->window, WINDOW_PLAYER_INFO);

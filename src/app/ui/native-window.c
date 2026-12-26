@@ -114,6 +114,8 @@ static void fitToContent(NativeWindow *window) {
 	const int x = max(work->left, min(place.left, work->right - width));
 	const int y = max(work->top, min(place.top, work->bottom - height));
 	SetWindowPos(window->handle, NULL, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+	// Once more, as the first may have been held wider by a scroll bar that it did away with
+	SetWindowPos(window->handle, NULL, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 static void applyTheme(const NativeWindow *window) {
@@ -156,6 +158,75 @@ bool nativeWindow_handleKey(HWND window, const WPARAM key) {
 	}
 	SendMessageW(window, WM_VSCROLL, request, 0);
 	return true;
+}
+
+bool nativeWindow_isUnderMouse(HWND control) {
+	POINT mouse;
+	GetCursorPos(&mouse);
+	return WindowFromPoint(mouse) == control;
+}
+
+void nativeWindow_trackHover(HWND control, const UINT message) {
+	if (message == WM_MOUSEMOVE) {
+		TRACKMOUSEEVENT track = {.cbSize = sizeof(track), .dwFlags = TME_LEAVE, .hwndTrack = control};
+		TrackMouseEvent(&track);
+	}
+	if (message == WM_MOUSEMOVE || message == WM_MOUSELEAVE) {
+		InvalidateRect(control, NULL, FALSE);
+	}
+}
+
+static void paintControl(HWND control, HDC dc, void (*draw)(HWND control, Box box)) {
+	const NativeWindow *window = (const NativeWindow *)GetWindowLongPtrW(GetParent(control), GWLP_USERDATA);
+	RECT client;
+	GetClientRect(control, &client);
+	if (window != NULL && canvas_begin(dc, &client, window->dpi, canvas_getPalette()->page)) {
+		draw(control, (Box){0.f, 0.f, nativeWindow_toDips(window, client.right), nativeWindow_toDips(window, client.bottom)});
+		canvas_end();
+	}
+}
+
+bool nativeWindow_paintControl(
+	HWND control,
+	const UINT message,
+	const WPARAM wParam,
+	void (*draw)(HWND control, Box box)) {
+	switch (message) {
+		case WM_ERASEBKGND: return true; // drawing covers everything
+		case WM_PAINT: {
+			PAINTSTRUCT ps;
+			paintControl(control, BeginPaint(control, &ps), draw);
+			EndPaint(control, &ps);
+			return true;
+		}
+		case WM_PRINTCLIENT: paintControl(control, (HDC)wParam, draw); return true;
+		default: return false;
+	}
+}
+
+HFONT nativeWindow_createFont(const NativeWindow *window, const wchar_t *family, const float size, const int weight) {
+	return CreateFontW(
+		-nativeWindow_toPixels(window, size),
+		0,
+		0,
+		0,
+		weight,
+		FALSE,
+		FALSE,
+		FALSE,
+		DEFAULT_CHARSET,
+		OUT_DEFAULT_PRECIS,
+		CLIP_DEFAULT_PRECIS,
+		CLEARTYPE_QUALITY,
+		VARIABLE_PITCH | FF_SWISS,
+		family);
+}
+
+LRESULT nativeWindow_colourEdit(HDC dc, const Colour text, const Colour background) {
+	SetTextColor(dc, canvas_toColorRef(text));
+	SetBkColor(dc, canvas_toColorRef(background));
+	SetDCBrushColor(dc, canvas_toColorRef(background));
+	return (LRESULT)GetStockObject(DC_BRUSH);
 }
 
 static void destroy(NativeWindow *window) {

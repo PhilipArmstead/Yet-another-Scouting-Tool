@@ -4,6 +4,7 @@
 #pragma once
 
 #include "app/types.h"
+#include "app/ui/canvas.h"
 
 #include <windows.h>
 
@@ -57,3 +58,15 @@ float nativeWindow_toDips(const NativeWindow *window, int pixels);
  * @returns whether it was one of them
  */
 bool nativeWindow_handleKey(HWND window, WPARAM key);
+
+// For the controls, which are Windows' own but drawn in the app's style
+
+bool nativeWindow_isUnderMouse(HWND control);
+/** Redraws the control as the mouse moves over it and leaves. Pass it every message. */
+void nativeWindow_trackHover(HWND control, UINT message);
+/** Has `draw` draw all of the control, which fills `box`. @returns whether the message was about that */
+bool nativeWindow_paintControl(HWND control, UINT message, WPARAM wParam, void (*draw)(HWND control, Box box));
+/** For the text GDI draws: that of edits. The caller deletes it. */
+HFONT nativeWindow_createFont(const NativeWindow *window, const wchar_t *family, float size, int weight);
+/** @returns the answer to WM_CTLCOLOREDIT and WM_CTLCOLORSTATIC */
+LRESULT nativeWindow_colourEdit(HDC dc, Colour text, Colour background);

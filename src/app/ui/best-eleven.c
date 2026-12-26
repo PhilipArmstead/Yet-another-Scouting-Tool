@@ -2,18 +2,49 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "app/entities.h"
-#include "app/injury-names.h"
-#include "app/maths.h"
-#include "app/player.h"
-#include "app/ui.h"
 #include "app/helpers/formatter.h"
 #include "app/helpers/icons.h"
 #include "app/helpers/ratings.h"
 #include "app/helpers/vector.h"
+#include "app/injury-names.h"
+#include "app/maths.h"
+#include "app/player.h"
+#include "app/ui.h"
+#include "app/ui/canvas.h"
+#include "app/ui/dropdown.h"
+#include "app/ui/native-window.h"
+#include "app/ui/spinner.h"
+#include "app/ui/tips.h"
+#include "app/ui/toggle.h"
 #include "core/logger.h"
 #include "platform/platform.h"
 #include "types/position-code-names.h"
 
+#include <windowsx.h>
+
+
+#define MARGIN 16.f
+#define FORMATION_LEFT 85.f
+#define FORMATION_TOP 113.f
+#define FORMATION_WIDTH 160.f
+#define FORMATION_HEIGHT 34.f
+#define TABLE_TOP 159.f
+#define TABLE_WIDTH 350.f
+#define ROW_HEIGHT 45.f
+#define NAME_LEFT 98.f
+#define NAME_WIDTH 140.f // that the rest of the layout leaves room for
+#define MAX_NAME_WIDTH 210.f // longer ones end in "..."
+#define ICON_SIZE 16.f
+#define FILTERS_WIDTH 251.f
+#define FILTERS_RIGHT 40.f
+#define MAX_SPINNER_LEFT 139.f // within the filters
+#define AGE_TOP 116.f
+#define CONDITION_TOP 218.f
+#define EXCLUDE_TOP 269.f
+#define EXCLUDE_HEIGHT 26.f
+#define CONTENT_WIDTH 701.f
+#define CONTENT_HEIGHT 714.f
+#define EXCLUDE_TEXT "Exclude injured?"
 
 typedef struct {
 	uint16_t minCondition;
@@ -23,261 +54,31 @@ typedef struct {
 	bool excludeInjured;
 } BestElevenFilters;
 
-// Far above any total of ratings, but small enough that floats this size still resolve hundredths
-#define INFEASIBLE_COST 1000.f
+typedef enum {
+	SPINNER_MIN_AGE,
+	SPINNER_MAX_AGE,
+	SPINNER_MIN_CONDITION,
+	SPINNER_MAX_CONDITION,
+	SPINNER_COUNT,
+} SpinnerId;
 
-static float getPlayerPositionalRating(const Player *player, PositionCode position);
-static void hungarian(float **matrix, uint32_t n, uint32_t *outAssignment);
-static void assignFormation(
-	const Player *players,
-	uint32_t playerCount,
-	const PositionCode positions[FORMATION_POSITION_COUNT],
-	BestElevenFilters filters,
-	BestElevenRow outSlots[FORMATION_POSITION_COUNT]
-);
-static void renderBestElevenTable(WindowContext context);
-static void onFormationSelected(GObject *object, GParamSpec *pspec, gpointer userData);
-static void onPlayerNameClicked(
-	const GtkGestureClick *gesture,
-	int clickCount,
-	double x,
-	double y,
-	const Player *player
-);
-static void onFilterChange(GObject *object, gpointer userData);
-
-void ui_createBestElevenWindow(void) {
+typedef struct {
+	NativeWindow window;
 	// The window works from its own copy of the results: the indices point into a buffer the cache
 	// is free to replace, and the players themselves are re-matched by uid after every publish.
-	const SharedPointer *results = gameContext.searchResults;
-	const uint32_t *playerIds = results != NULL ? results->data : NULL;
-	PlayerSnapshot *snapshot = playerSnapshot_create(playerIds, playerIds != NULL ? vector_length(playerIds) : 0);
-	if (snapshot == NULL) {
-		return;
-	}
+	PlayerSnapshot *snapshot;
+	HWND formationDropdown;
+	Spinner spinners[SPINNER_COUNT];
+	HWND excludeInjured;
+	HFONT font;
+	Tips tips;
+	Formation formation;
+	BestElevenRow rows[FORMATION_POSITION_COUNT];
+	float nameWidth;
+} BestEleven;
 
-	const WindowContext context = openWindow("best-xi", "window:best-xi", WINDOW_BEST_XI, snapshot);
-	g_object_set_data_full(G_OBJECT(context.window), "best-xi:players", snapshot, playerSnapshot_free);
-
-	WindowContext *cbContext = g_new(WindowContext, 1);
-	*cbContext = context; // copy the two pointers
-	g_object_set_data_full(G_OBJECT(context.window), "best-xi:context", cbContext, g_free);
-
-	GtkDropDown *formationDropDown = GTK_DROP_DOWN(gtk_builder_get_object(context.builder, "dropdown:formation"));
-
-	GtkSpinButton *spinMinAge = GTK_SPIN_BUTTON(gtk_builder_get_object(context.builder, "spin:min-age"));
-	GtkSpinButton *spinMaxAge = GTK_SPIN_BUTTON(gtk_builder_get_object(context.builder, "spin:max-age"));
-	GtkSpinButton *spinMinCondition = GTK_SPIN_BUTTON(gtk_builder_get_object(context.builder, "spin:min-condition"));
-	GtkSpinButton *spinMaxCondition = GTK_SPIN_BUTTON(gtk_builder_get_object(context.builder, "spin:max-condition"));
-	GtkWidget *checkboxExcludeInjured = GTK_WIDGET(
-		gtk_builder_get_object(context.builder, "checkbox:best-xi:exclude-injured")
-	);
-	g_signal_connect(formationDropDown, "notify::selected", G_CALLBACK(onFormationSelected), cbContext);
-	g_signal_connect(spinMinAge, "value-changed", G_CALLBACK(onFilterChange), cbContext);
-	g_signal_connect(spinMaxAge, "value-changed", G_CALLBACK(onFilterChange), cbContext);
-	g_signal_connect(spinMinCondition, "value-changed", G_CALLBACK(onFilterChange), cbContext);
-	g_signal_connect(spinMaxCondition, "value-changed", G_CALLBACK(onFilterChange), cbContext);
-	g_signal_connect(checkboxExcludeInjured, "toggled", G_CALLBACK(onFilterChange), cbContext);
-
-	ui_renderBestElevenWindow(context);
-	ui_presentWindow(context);
-}
-
-void ui_renderBestElevenWindow(const WindowContext context) {
-	GtkStringList *formationList = GTK_STRING_LIST(gtk_builder_get_object(context.builder, "string-list:formation"));
-	while (gtk_string_list_get_string(formationList, 0) != NULL) {
-		gtk_string_list_remove(formationList, 0);
-	}
-	for (uint64_t i = 0; i < vector_length(gameContext.options.formations); ++i) {
-		gtk_string_list_append(formationList, gameContext.options.formations[i].name);
-	}
-
-	renderBestElevenTable(context);
-}
-
-/**
- * The snapshot's players are re-matched to the new cache by uid, so the window keeps showing the
- * same eleven with their latest data. Re-rendering also rebuilds the rows, which is what keeps the
- * click gestures pointing at live entries.
- */
-void ui_rebindBestElevenWindow(const WindowContext context, const PlayerLookup *lookup) {
-	playerSnapshot_refresh(context.data, lookup);
-	renderBestElevenTable(context);
-}
-
-static void renderBestElevenTable(const WindowContext context) {
-	GtkDropDown *formationDropDown = GTK_DROP_DOWN(gtk_builder_get_object(context.builder, "dropdown:formation"));
-	uint32_t selectedFormationIndex = gtk_drop_down_get_selected(formationDropDown);
-	if (selectedFormationIndex == GTK_INVALID_LIST_POSITION) {
-		selectedFormationIndex = 0;
-	}
-	const Formation formation = gameContext.options.formations[selectedFormationIndex];
-
-	const PlayerSnapshot *snapshot = context.data;
-
-	GtkListBox *listBox = GTK_LIST_BOX(gtk_builder_get_object(context.builder, "list-box:best-xi"));
-	gtk_list_box_remove_all(listBox);
-
-	const Player *players = snapshot != NULL ? snapshot->players : NULL;
-	const uint32_t playerCount = snapshot != NULL ? snapshot->count : 0;
-
-	GtkSpinButton *spinMinAge = GTK_SPIN_BUTTON(gtk_builder_get_object(context.builder, "spin:min-age"));
-	GtkSpinButton *spinMaxAge = GTK_SPIN_BUTTON(gtk_builder_get_object(context.builder, "spin:max-age"));
-	GtkSpinButton *spinMinCondition = GTK_SPIN_BUTTON(gtk_builder_get_object(context.builder, "spin:min-condition"));
-	GtkSpinButton *spinMaxCondition = GTK_SPIN_BUTTON(gtk_builder_get_object(context.builder, "spin:max-condition"));
-	GtkCheckButton *checkboxExcludeInjured = GTK_CHECK_BUTTON(
-		gtk_builder_get_object(context.builder, "checkbox:best-xi:exclude-injured")
-	);
-
-	const BestElevenFilters filters = {
-		.excludeInjured = gtk_check_button_get_active(checkboxExcludeInjured),
-		.maxAge = (uint8_t)gtk_spin_button_get_value_as_int(spinMaxAge),
-		.minAge = (uint8_t)gtk_spin_button_get_value_as_int(spinMinAge),
-		// Convert percentages to 0-10000 scale
-		.minCondition = (uint16_t)gtk_spin_button_get_value_as_int(spinMinCondition) * 100,
-		.maxCondition = (uint16_t)gtk_spin_button_get_value_as_int(spinMaxCondition) * 100,
-	};
-
-	BestElevenRow rows[FORMATION_POSITION_COUNT] = {0};
-#ifdef DEBUG
-	const int64_t timeStart = platform_getMicroseconds();
-#endif
-	assignFormation(players, playerCount, formation.positions, filters, rows);
-	LOG_DEBUG(
-		"Found best XI for %" PRIu32 " players in %" PRId64 " microseconds",
-		playerCount,
-		platform_getMicroseconds() - timeStart
-	);
-
-	uint8_t playerIncludedCount = 0;
-	float ratingTotal = 0;
-	for (uint8_t i = 0; i < FORMATION_POSITION_COUNT; ++i) {
-		GtkWidget *widgetRow = gtk_list_box_row_new();
-		GtkListBoxRow *row = GTK_LIST_BOX_ROW(widgetRow);
-		gtk_list_box_row_set_activatable(row, false);
-		gtk_list_box_row_set_selectable(row, false);
-		gtk_list_box_append(listBox, widgetRow);
-
-		GtkWidget *widgetGrid = gtk_grid_new();
-		GtkGrid *grid = GTK_GRID(widgetGrid);
-		gtk_grid_set_column_spacing(grid, 12);
-
-		GtkWidget *widgetLabelPosition = gtk_label_new(positionCodeNames[formation.positions[i]]);
-		gtk_label_set_yalign(GTK_LABEL(widgetLabelPosition), GTK_ALIGN_CENTER);
-		gtk_widget_add_css_class(widgetLabelPosition, "position");
-
-		GtkWidget *widgetBoxNationality = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-		GtkWidget *widgetLabelPlayer = gtk_label_new("");
-		GtkWidget *widgetLabelAge = gtk_label_new("");
-		GtkWidget *widgetHeart;
-		GtkWidget *widgetLabelRating = gtk_label_new("");
-
-		const Player *player = rows[i].player;
-		if (player != NULL) {
-			gtk_widget_set_hexpand(widgetLabelPlayer, true);
-			gtk_label_set_xalign(GTK_LABEL(widgetLabelPlayer), 0);
-			gtk_label_set_yalign(GTK_LABEL(widgetLabelPlayer), GTK_ALIGN_CENTER);
-			gtk_widget_set_hexpand(widgetLabelPlayer, true);
-			gtk_widget_add_css_class(widgetLabelPlayer, "name");
-
-			// Name
-			if (player->commonName[0] == '\0') {
-				char buffer[PERSON_FORENAME_LENGTH + PERSON_SURNAME_LENGTH + 2];
-				snprintf(buffer, sizeof(buffer), "%s %s", player->forename, player->surname);
-				gtk_label_set_text(GTK_LABEL(widgetLabelPlayer), buffer);
-			} else {
-				gtk_label_set_text(GTK_LABEL(widgetLabelPlayer), player->commonName);
-			}
-
-			// Age
-			char ageBuffer[8];
-			snprintf(ageBuffer, sizeof(ageBuffer), "%d yrs", player->age);
-			gtk_label_set_text(GTK_LABEL(widgetLabelAge), ageBuffer);
-
-			// Rating
-			char ratingBuffer[FORMATTER_RATING_SIZE];
-			formatter_formatRating(rows[i].rating, ratingBuffer);
-			gtk_label_set_markup(GTK_LABEL(widgetLabelRating), ratingBuffer);
-			gtk_label_set_xalign(GTK_LABEL(widgetLabelRating), 1.f);
-
-			// Country flag
-			const Nation *nation = entities_getNation(player->nationality[0]);
-			if (nation != NULL) {
-				char pathToFlag[256] = {0};
-				snprintf(
-					pathToFlag,
-					sizeof(pathToFlag),
-					RESOURCE_BASE "/assets/flags/%s.png",
-					nation->code
-				);
-				GtkWidget *flagImage = gtk_image_new_from_resource(pathToFlag);
-				gtk_box_append(GTK_BOX(widgetBoxNationality), flagImage);
-				gtk_widget_set_tooltip_text(flagImage, nation->name);
-			}
-
-			if (player->injury.duration > 0) {
-				widgetHeart = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-				GtkWidget *label = gtk_label_new("🚑");
-				gtk_box_append(GTK_BOX(widgetHeart), label);
-				char buffer[128] = {0};
-				snprintf(buffer, 128, "Injured: %s", injuryNames_get(player->injury.nameIndex));
-				gtk_widget_set_tooltip_text(label, buffer);
-			} else {
-				widgetHeart = icons_new(ICON_HEART, icons_conditionQuantise(player->condition));
-			}
-
-
-			++playerIncludedCount;
-			ratingTotal += rows[i].rating;
-
-			GtkGesture *gesture = gtk_gesture_click_new();
-			gtk_widget_add_controller(widgetLabelPlayer, GTK_EVENT_CONTROLLER(gesture));
-			g_signal_connect(gesture, "pressed", G_CALLBACK(onPlayerNameClicked), (gpointer)player);
-		} else {
-			widgetHeart = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-		}
-
-		uint8_t c = 1;
-		gtk_grid_attach(grid, widgetLabelPosition, c++, i, 1, 1);
-		gtk_grid_attach(grid, widgetBoxNationality, c++, i, 1, 1);
-		gtk_grid_attach(grid, widgetLabelPlayer, c++, i, 1, 1);
-		gtk_grid_attach(grid, widgetLabelAge, c++, i, 1, 1);
-		gtk_grid_attach(grid, widgetHeart, c++, i, 1, 1);
-		gtk_grid_attach(grid, widgetLabelRating, c++, i, 1, 1);
-		gtk_list_box_row_set_child(row, widgetGrid);
-	}
-
-	if (playerIncludedCount > 0) {
-		char ratingBuffer[FORMATTER_RATING_SIZE];
-		const float averageRating = ratingTotal / (float)playerIncludedCount;
-		formatter_formatRating(averageRating, ratingBuffer);
-
-		char averageRatingBuffer[128];
-		snprintf(averageRatingBuffer, sizeof(averageRatingBuffer), "<span weight=\"800\">Average:</span> %s", ratingBuffer);
-		GtkWidget *widgetLabelAverageRating = gtk_label_new("");
-		gtk_label_set_markup(GTK_LABEL(widgetLabelAverageRating), averageRatingBuffer);
-		GtkWidget *widgetRow = gtk_list_box_row_new();
-		GtkListBoxRow *row = GTK_LIST_BOX_ROW(widgetRow);
-		gtk_widget_add_css_class(widgetRow, "average-rating");
-		gtk_widget_set_hexpand(widgetRow, true);
-		gtk_widget_set_halign(widgetLabelAverageRating, GTK_ALIGN_END);
-		gtk_list_box_row_set_activatable(row, false);
-		gtk_list_box_row_set_selectable(row, false);
-		gtk_list_box_row_set_child(row, widgetLabelAverageRating);
-		gtk_list_box_append(listBox, widgetRow);
-	}
-}
-
-static void onFormationSelected(GObject *object, GParamSpec *pspec, gpointer userData) {
-	(void)object;
-	(void)pspec;
-	renderBestElevenTable(*(const WindowContext*)userData);
-}
-
-static void onFilterChange(GObject *object, gpointer userData) {
-	(void)object;
-	renderBestElevenTable(*(const WindowContext*)userData);
-}
+// Far above any total of ratings, but small enough that floats this size still resolve hundredths
+#define INFEASIBLE_COST 1000.f
 
 /**
  * O(n³) Hungarian algorithm (shortest-augmenting-path / Jonker–Volgenant variant).
@@ -563,19 +364,371 @@ static void assignFormation(
 	free(chosen);
 }
 
-static void onPlayerNameClicked(
-	const GtkGestureClick *gesture,
-	const int clickCount,
-	const double x,
-	const double y,
-	const Player *player
-) {
-	if (player != NULL && clickCount == 2) {
-		ui_createPlayerInfoWindow(player);
+static void getName(const Player *player, char *out, const size_t size) {
+	if (player->commonName[0] == '\0') {
+		snprintf(out, size, "%s %s", player->forename, player->surname);
+	} else {
+		snprintf(out, size, "%s", player->commonName);
+	}
+}
+
+/** Picks the eleven for the chosen formation and filters, so that drawing doesn't have to. */
+static void updateRows(BestEleven *eleven) {
+	memset(eleven->rows, 0, sizeof(eleven->rows));
+	eleven->nameWidth = NAME_WIDTH;
+	const LRESULT selected = SendMessageW(eleven->formationDropdown, CB_GETCURSEL, 0, 0);
+	if (selected < 0 || (uint64_t)selected >= vector_length(gameContext.options.formations)) {
+		return;
+	}
+	eleven->formation = gameContext.options.formations[selected];
+
+	const Spinner *spinners = eleven->spinners;
+	const BestElevenFilters filters = {
+		.excludeInjured = toggle_isChecked(eleven->excludeInjured),
+		.minAge = (uint8_t)spinners[SPINNER_MIN_AGE].value,
+		.maxAge = (uint8_t)spinners[SPINNER_MAX_AGE].value,
+		// Convert percentages to 0-10000 scale
+		.minCondition = (uint16_t)(spinners[SPINNER_MIN_CONDITION].value * 100),
+		.maxCondition = (uint16_t)(spinners[SPINNER_MAX_CONDITION].value * 100),
+	};
+	const PlayerSnapshot *snapshot = eleven->snapshot;
+#ifdef DEBUG
+	const int64_t timeStart = platform_getMicroseconds();
+#endif
+	assignFormation(snapshot->players, snapshot->count, eleven->formation.positions, filters, eleven->rows);
+	LOG_DEBUG(
+		"Found best XI for %" PRIu32 " players in %" PRId64 " microseconds",
+		snapshot->count,
+		platform_getMicroseconds() - timeStart);
+
+	for (uint8_t i = 0; i < FORMATION_POSITION_COUNT; ++i) {
+		if (eleven->rows[i].player != NULL) {
+			char name[PERSON_FORENAME_LENGTH + PERSON_SURNAME_LENGTH + 2];
+			getName(eleven->rows[i].player, name, sizeof(name));
+			eleven->nameWidth = fmaxf(eleven->nameWidth, canvas_measureText(TEXT_LEAD, name));
+		}
+	}
+	eleven->nameWidth = fminf(eleven->nameWidth, MAX_NAME_WIDTH);
+}
+
+static float getContentWidth(const BestEleven *eleven) {
+	return CONTENT_WIDTH + eleven->nameWidth - NAME_WIDTH;
+}
+
+/** The filters keep to the right, and the table gets any spare room. */
+static float getFiltersLeft(const BestEleven *eleven, const float width) {
+	return fmaxf(width, getContentWidth(eleven)) - FILTERS_RIGHT - FILTERS_WIDTH;
+}
+
+static float getTableRight(const BestEleven *eleven, const float width) {
+	return getFiltersLeft(eleven, width) - (CONTENT_WIDTH - FILTERS_RIGHT - FILTERS_WIDTH - MARGIN - TABLE_WIDTH);
+}
+
+static Box getRowBox(const BestEleven *eleven, const float width, const uint8_t row) {
+	const float top = TABLE_TOP + ROW_HEIGHT * row;
+	return (Box){MARGIN, top, getTableRight(eleven, width), top + ROW_HEIGHT};
+}
+
+static void drawRowBackground(const Box box, const uint8_t row) {
+	const Palette *palette = canvas_getPalette();
+	if (row % 2) {
+		canvas_fillBox(box, 0.f, palette->rowAlternate);
+	}
+	canvas_fillBox((Box){box.left, box.bottom - 1.f, box.right, box.bottom}, 0.f, palette->rowBorder);
+}
+
+static void drawPlayer(BestEleven *eleven, const BestElevenRow *row, const Box box) {
+	const Palette *palette = canvas_getPalette();
+	const Player *player = row->player;
+	const float iconTop = box.top + 14.f;
+
+	const Nation *nation = entities_getNation(player->nationality[0]);
+	if (nation != NULL) {
+		const float left = box.left + 54.f;
+		canvas_drawFlag(nation->code, left, iconTop, ICON_SIZE);
+		tips_add(&eleven->tips, (Box){left, iconTop, left + ICON_SIZE, iconTop + ICON_SIZE}, "%s", nation->name);
 	}
 
-	(void)gesture;
-	(void)clickCount;
-	(void)x;
-	(void)y;
+	char name[PERSON_FORENAME_LENGTH + PERSON_SURNAME_LENGTH + 2];
+	getName(player, name, sizeof(name));
+	const float ageLeft = box.right - 125.f;
+	canvas_drawText(TEXT_LEAD, name, (Box){NAME_LEFT, box.top, ageLeft, box.bottom}, ALIGN_LEFT, palette->emphasis);
+
+	char age[8];
+	snprintf(age, sizeof(age), "%u yrs", player->age);
+	canvas_drawText(TEXT_BODY, age, (Box){ageLeft, box.top, box.right - 85.f, box.bottom}, ALIGN_RIGHT, palette->text);
+
+	const Box health = {box.right - 73.f, iconTop, box.right - 73.f + ICON_SIZE, iconTop + ICON_SIZE};
+	if (player->injury.duration > 0) {
+		canvas_drawText(
+			TEXT_BODY,
+			"🚑",
+			(Box){health.left - 4.f, box.top, health.right + 4.f, box.bottom},
+			ALIGN_CENTRE,
+			palette->text);
+		tips_add(&eleven->tips, health, "Injured: %s", injuryNames_get(player->injury.nameIndex));
+	} else {
+		const RGB colour = formatter_qualityColour(icons_conditionQuantise(player->condition));
+		canvas_drawIcon(ICON_HEART, health.left, health.top, canvas_toColour(colour));
+	}
+
+	char rating[FORMATTER_RATING_PLAIN_SIZE];
+	formatter_formatRatingPlain(row->rating, rating);
+	canvas_drawText(
+		TEXT_BODY,
+		rating,
+		(Box){health.right, box.top, box.right - 8.f, box.bottom},
+		ALIGN_RIGHT,
+		canvas_toColour(formatter_ratingColour(row->rating)));
+}
+
+static void drawAverage(const float average, const Box box) {
+	char rating[FORMATTER_RATING_PLAIN_SIZE];
+	formatter_formatRatingPlain(average, rating);
+	const float right = box.right - 8.f;
+	const float ratingLeft = right - canvas_measureText(TEXT_NAME, rating);
+	canvas_drawText(
+		TEXT_NAME,
+		rating,
+		(Box){ratingLeft - 1.f, box.top, right, box.bottom},
+		ALIGN_RIGHT,
+		canvas_toColour(formatter_ratingColour(average)));
+	const Box label = {box.left, box.top, ratingLeft - 4.f, box.bottom};
+	canvas_drawText(TEXT_LABEL, "Average:", label, ALIGN_RIGHT, canvas_getPalette()->text);
+}
+
+static void drawTable(BestEleven *eleven, const float width) {
+	const Palette *palette = canvas_getPalette();
+	uint8_t playerCount = 0;
+	float ratingTotal = 0.f;
+	for (uint8_t i = 0; i < FORMATION_POSITION_COUNT; ++i) {
+		const Box box = getRowBox(eleven, width, i);
+		drawRowBackground(box, i);
+		canvas_drawText(
+			TEXT_BODY_STRONG,
+			positionCodeNames[eleven->formation.positions[i]],
+			(Box){box.left + 8.f, box.top, box.left + 42.f, box.bottom},
+			ALIGN_CENTRE,
+			palette->separator);
+		if (eleven->rows[i].player != NULL) {
+			drawPlayer(eleven, &eleven->rows[i], box);
+			ratingTotal += eleven->rows[i].rating;
+			++playerCount;
+		}
+	}
+
+	if (playerCount > 0) {
+		const Box box = getRowBox(eleven, width, FORMATION_POSITION_COUNT);
+		drawRowBackground(box, FORMATION_POSITION_COUNT);
+		drawAverage(ratingTotal / (float)playerCount, box);
+	}
+}
+
+static void drawRange(const BestEleven *eleven, const SpinnerId min, const float left, const float top) {
+	spinner_draw(&eleven->spinners[min], left, top);
+	spinner_draw(&eleven->spinners[min + 1], left + MAX_SPINNER_LEFT, top);
+	const Box to = {left + SPINNER_WIDTH, top + 17.f, left + MAX_SPINNER_LEFT, top + SPINNER_HEIGHT};
+	canvas_drawText(TEXT_BODY, "to", to, ALIGN_CENTRE, canvas_getPalette()->text);
+}
+
+static void draw(NativeWindow *window, const float width) {
+	BestEleven *eleven = (BestEleven *)window;
+	const Palette *palette = canvas_getPalette();
+	eleven->tips.count = 0;
+	const float left = getFiltersLeft(eleven, width);
+
+	canvas_drawText(TEXT_TITLE, "Best Eleven", (Box){MARGIN, 15.f, left, 51.f}, ALIGN_LEFT, palette->title);
+	const char *const lead[] = {"Select a formation and view the best", "available combination of players."};
+	canvas_drawText(TEXT_LEAD, lead[0], (Box){MARGIN, 62.f, left, 82.f}, ALIGN_LEFT, palette->text);
+	canvas_drawText(TEXT_LEAD, lead[1], (Box){MARGIN, 82.f, left, 102.f}, ALIGN_LEFT, palette->text);
+	const Box formation = {MARGIN, FORMATION_TOP, FORMATION_LEFT, FORMATION_TOP + FORMATION_HEIGHT};
+	canvas_drawText(TEXT_BODY, "Formation:", formation, ALIGN_LEFT, palette->text);
+	drawTable(eleven, width);
+
+	const float right = left + FILTERS_WIDTH;
+	canvas_drawText(TEXT_SUBTITLE, "Filters", (Box){left, 41.f, right, 65.f}, ALIGN_LEFT, palette->text);
+	canvas_drawText(TEXT_LABEL, "Age", (Box){left, 81.f, right, 101.f}, ALIGN_LEFT, palette->text);
+	drawRange(eleven, SPINNER_MIN_AGE, left, AGE_TOP);
+	canvas_fillBox((Box){left, 166.f, right, 167.f}, 0.f, palette->controlBorder);
+	canvas_drawText(TEXT_LABEL, "Condition (%)", (Box){left, 183.f, right, 203.f}, ALIGN_LEFT, palette->text);
+	drawRange(eleven, SPINNER_MIN_CONDITION, left, CONDITION_TOP);
+
+	window->contentWidth = getContentWidth(eleven);
+	window->contentHeight = CONTENT_HEIGHT;
+}
+
+static float getWidth(const BestEleven *eleven) {
+	RECT client;
+	GetClientRect(eleven->window.handle, &client);
+	return nativeWindow_toDips(&eleven->window, client.right);
+}
+
+static void arrange(NativeWindow *window) {
+	const BestEleven *eleven = (const BestEleven *)window;
+	const Box formation = {
+		FORMATION_LEFT,
+		FORMATION_TOP,
+		FORMATION_LEFT + FORMATION_WIDTH,
+		FORMATION_TOP + FORMATION_HEIGHT,
+	};
+	dropdown_place(eleven->formationDropdown, window, formation);
+
+	const float left = getFiltersLeft(eleven, getWidth(eleven));
+	for (uint8_t i = 0; i < SPINNER_COUNT; ++i) {
+		const float top = i < SPINNER_MIN_CONDITION ? AGE_TOP : CONDITION_TOP;
+		spinner_place(&eleven->spinners[i], window, left + (i % 2 ? MAX_SPINNER_LEFT : 0.f), top);
+	}
+	MoveWindow(
+		eleven->excludeInjured,
+		nativeWindow_toPixels(window, left + 4.f),
+		nativeWindow_toPixels(window, EXCLUDE_TOP - window->scroll),
+		nativeWindow_toPixels(window, toggle_measureCheckBox(EXCLUDE_TEXT)),
+		nativeWindow_toPixels(window, EXCLUDE_HEIGHT),
+		TRUE);
+	tips_place(&eleven->tips, window);
+}
+
+static void applyFont(BestEleven *eleven) {
+	HFONT previous = eleven->font;
+	eleven->font = nativeWindow_createFont(&eleven->window, L"Segoe UI", 12.f, FW_NORMAL);
+	for (uint8_t i = 0; i < SPINNER_COUNT; ++i) {
+		spinner_setFont(&eleven->spinners[i], eleven->font);
+	}
+	if (previous != NULL) {
+		DeleteObject(previous);
+	}
+}
+
+static void update(BestEleven *eleven) {
+	updateRows(eleven);
+	nativeWindow_refresh(&eleven->window);
+}
+
+static void updateSpinners(BestEleven *eleven) {
+	bool hasChanged = false;
+	for (uint8_t i = 0; i < SPINNER_COUNT; ++i) {
+		hasChanged |= spinner_update(&eleven->spinners[i]);
+	}
+	if (hasChanged) {
+		update(eleven);
+	}
+}
+
+static void openPlayer(const BestEleven *eleven, const int x, const int y) {
+	const NativeWindow *window = &eleven->window;
+	const float left = nativeWindow_toDips(window, x);
+	const float top = nativeWindow_toDips(window, y) + window->scroll;
+	for (uint8_t i = 0; i < FORMATION_POSITION_COUNT; ++i) {
+		const Box box = getRowBox(eleven, getWidth(eleven), i);
+		const bool isInside = left >= box.left && left < box.right && top >= box.top && top < box.bottom;
+		if (isInside && eleven->rows[i].player != NULL) {
+			ui_createPlayerInfoWindow(eleven->rows[i].player);
+		}
+	}
+}
+
+static bool handleMessage(
+	NativeWindow *window,
+	const UINT message,
+	const WPARAM wParam,
+	const LPARAM lParam,
+	LRESULT *result) {
+	BestEleven *eleven = (BestEleven *)window;
+	switch (message) {
+		case WM_COMMAND:
+			if ((HWND)lParam == eleven->formationDropdown) {
+				if (HIWORD(wParam) == CBN_SELCHANGE) {
+					update(eleven);
+				}
+			} else if ((HWND)lParam == eleven->excludeInjured) {
+				if (HIWORD(wParam) == BN_CLICKED) {
+					update(eleven);
+				}
+			} else if (HIWORD(wParam) == EN_KILLFOCUS) {
+				updateSpinners(eleven);
+			}
+			return true;
+		case WM_HSCROLL: updateSpinners(eleven); return true;
+		case WM_CTLCOLOREDIT: {
+			const Palette *palette = canvas_getPalette();
+			*result = nativeWindow_colourEdit((HDC)wParam, palette->emphasis, palette->control);
+			return true;
+		}
+		case WM_LBUTTONDBLCLK: openPlayer(eleven, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)); return true;
+		case WM_DPICHANGED:
+			window->dpi = LOWORD(wParam);
+			applyFont(eleven);
+			return false; // the window still has to be resized
+		default: return false;
+	}
+}
+
+static void destroy(NativeWindow *window) {
+	BestEleven *eleven = (BestEleven *)window;
+	if (eleven->font != NULL) {
+		DeleteObject(eleven->font);
+	}
+	playerSnapshot_free(eleven->snapshot);
+	free(eleven);
+}
+
+static const NativeWindowType bestElevenType = {
+	.draw = draw,
+	.arrange = arrange,
+	.handleMessage = handleMessage,
+	.destroy = destroy,
+	.isPage = true,
+};
+
+/** Lists the formations from the options, keeping the choice if it still exists. */
+static void updateFormations(const BestEleven *eleven) {
+	HWND dropdown = eleven->formationDropdown;
+	const uint64_t count = vector_length(gameContext.options.formations);
+	const LRESULT selected = SendMessageW(dropdown, CB_GETCURSEL, 0, 0);
+	SendMessageW(dropdown, CB_RESETCONTENT, 0, 0);
+	for (uint64_t i = 0; i < count; ++i) {
+		dropdown_addItem(dropdown, gameContext.options.formations[i].name);
+	}
+	SendMessageW(dropdown, CB_SETCURSEL, selected > 0 && (uint64_t)selected < count ? (WPARAM)selected : 0, 0);
+}
+
+void ui_createBestElevenWindow(void) {
+	const SharedPointer *results = gameContext.searchResults;
+	const uint32_t *playerIds = results != NULL ? results->data : NULL;
+	BestEleven *eleven = calloc(1, sizeof(BestEleven));
+	if (eleven == NULL) {
+		LOG_ERROR("Failed to allocate the best XI window");
+		return;
+	}
+	eleven->snapshot = playerSnapshot_create(playerIds, playerIds != NULL ? vector_length(playerIds) : 0);
+	if (eleven->snapshot == NULL || !nativeWindow_create(&eleven->window, &bestElevenType)) {
+		destroy(&eleven->window);
+		return;
+	}
+
+	// In the order that Tab goes through them
+	HWND handle = eleven->window.handle;
+	eleven->formationDropdown = dropdown_create(handle, 1);
+	spinner_create(&eleven->spinners[SPINNER_MIN_AGE], handle, 14, 50, 14);
+	spinner_create(&eleven->spinners[SPINNER_MAX_AGE], handle, 14, 50, 50);
+	spinner_create(&eleven->spinners[SPINNER_MIN_CONDITION], handle, 0, 100, 80);
+	spinner_create(&eleven->spinners[SPINNER_MAX_CONDITION], handle, 0, 100, 100);
+	eleven->excludeInjured = toggle_createCheckBox(handle, 2, EXCLUDE_TEXT, true);
+	tips_create(&eleven->tips, &eleven->window);
+	applyFont(eleven);
+	updateFormations(eleven);
+	updateRows(eleven);
+	nativeWindow_open(&eleven->window, WINDOW_BEST_XI);
+}
+
+void ui_renderBestElevenWindow(const WindowContext context) {
+	updateFormations(context.data);
+	update(context.data);
+}
+
+/** The snapshot's players are re-matched to the new cache by uid, so the window keeps the same players. */
+void ui_rebindBestElevenWindow(const WindowContext context, const PlayerLookup *lookup) {
+	BestEleven *eleven = context.data;
+	playerSnapshot_refresh(eleven->snapshot, lookup);
+	update(eleven);
 }

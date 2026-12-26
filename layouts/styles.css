@@ -470,32 +470,3 @@ headerbar {
 .meta-separator {
 	color: var(--colour-primary-darker);
 }
-
-/** Best XI */
-.best-eleven-root .card {
-	border-radius: var(--border-radius-m);
-}
-
-.best-eleven-root .dim-label {
-	color: var(--colour-primary);
-	font-size: 14px;
-}
-
-.best-eleven-root .position {
-	color: var(--colour-primary-darker);
-	font-weight: bold;
-	min-width: 34px;
-}
-
-.best-eleven-root .name {
-	color: var(--colour-emphasis);
-	font-size: 1.2rem;
-}
-
-.best-eleven-root .table row {
-	padding: 12px 8px;
-}
-
-.best-eleven-root .average-rating {
-	font-size: 1.1em;
-}

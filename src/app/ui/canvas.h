@@ -29,9 +29,12 @@ typedef enum {
 	TEXT_BODY_STRONG,
 	TEXT_TOGGLE,
 	TEXT_NAME,
+	TEXT_LABEL,
+	TEXT_LEAD,
 	TEXT_CAPTION, // spaced out, for headings in capitals
 	TEXT_VITAL,
 	TEXT_HEADING,
+	TEXT_SUBTITLE,
 	TEXT_FIGURE,
 	TEXT_TITLE,
 	TEXT_STYLE_COUNT,
@@ -56,6 +59,13 @@ typedef struct {
 	Colour columnHeading;
 	Colour rowBorder;
 	Colour rowHover;
+	Colour rowAlternate;
+	Colour highlight;
+	Colour control;
+	Colour controlBorder;
+	Colour controlDivider;
+	Colour focus;
+	Colour emphasis;
 	Colour link;
 	Colour text;
 	Colour title;

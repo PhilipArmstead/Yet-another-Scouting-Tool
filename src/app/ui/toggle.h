@@ -14,4 +14,8 @@
  * clicks with BN_CLICKED, like any other.
  */
 HWND toggle_create(HWND parent, WORD id, const char *text, bool isChecked);
+/** The same with a box to tick beside its text. */
+HWND toggle_createCheckBox(HWND parent, WORD id, const char *text, bool isChecked);
+/** @returns the width to give such a check box */
+float toggle_measureCheckBox(const char *text);
 bool toggle_isChecked(HWND toggle);

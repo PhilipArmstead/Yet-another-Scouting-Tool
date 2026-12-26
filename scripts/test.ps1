@@ -18,7 +18,7 @@ $libraries = (Get-GtkFlags '--libs') + $Libraries
 # What every native window needs
 $window = @(
 	'app\player-snapshot.c', 'app\helpers\formatter.c', 'app\helpers\icons.c', 'app\helpers\ratings.c',
-	'app\ui\canvas.c', 'app\ui\native-window.c', 'core\logger.c', 'platform\windows.c'
+	'app\ui\canvas.c', 'app\ui\native-window.c', 'app\ui\tips.c', 'core\logger.c', 'platform\windows.c'
 )
 # Each test in tests\ and the code it covers.
 $tests = [ordered]@{
@@ -32,6 +32,8 @@ $tests = [ordered]@{
 	)
 	'player-info' = $window + 'app\ui\player-info.c'
 	'squad-depth' = $window + 'app\ui\squad-depth.c' + 'app\ui\toggle.c'
+	'best-eleven' = $window + 'app\ui\best-eleven.c' + 'app\ui\dropdown.c' + 'app\ui\spinner.c' +
+		'app\ui\toggle.c' + 'app\injury-names.c'
 }
 $sources = @($tests.Keys | ForEach-Object { "$Root\tests\$_.c" }) +
 	@($tests.Values | ForEach-Object { $_ } | Sort-Object -Unique | ForEach-Object { "$Root\src\$_" })
