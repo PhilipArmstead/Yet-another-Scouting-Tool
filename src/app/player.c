@@ -186,6 +186,10 @@ Player getPlayer(
 	readFromMemory(handle, playerAddress + PLAYER_OFFSET_TEAM, 8, bytes);
 	const uint64_t teamAddress = hexBytesToInt(bytes, 8);
 	player.trainingClubIndex = teamAddress ? getClubIndexFromTeam(handle, teamAddress) : player.clubIndex;
+	// Youth candidates are in their club's intake team, but have no contract until they're signed
+	if (!contractAddress) {
+		player.clubIndex = player.trainingClubIndex;
+	}
 
 	uint8_t history[PERSON_OFFSET_DATE_JOINED + 4 - PERSON_OFFSET_PREVIOUS_CLUB];
 	readFromMemory(handle, personAddress + PERSON_OFFSET_PREVIOUS_CLUB, sizeof(history), history);
@@ -461,8 +465,10 @@ static void readCareerPlans(
 static bool isPlayerAlsoStaff(void *handle, const uint64_t playerAddress) {
 	uint8_t bytes[8];
 	readFromMemory(handle, playerAddress - (uint64_t)PLAYER_OFFSET_FROM_PERSON + 0x0C, 8, bytes);
-	const uint64_t ids = hexBytesToInt(bytes, 8);
-	return ids >> 32 != (ids & 0xFFFFFFFF);
+	const uint32_t uid = (uint32_t)hexBytesToInt(bytes, 4);
+	const uint32_t rid = (uint32_t)hexBytesToInt(bytes + 4, 4);
+	// Players the game has only just generated have no random ID yet
+	return rid != 0 && rid != uid;
 }
 
 static bool isPersonAlsoStaff(void *handle, const uint64_t personAddress) {
