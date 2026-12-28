@@ -5,6 +5,8 @@
 
 #include "types/position.h"
 
+#include <stdbool.h>
+
 #define FORMATION_NAME_LENGTH 32
 
 #define FORMATION_POSITION_COUNT 11

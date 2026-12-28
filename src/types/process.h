@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <stdint.h>
+
 typedef struct {
 	void *handle; // Platform-specific process handle
 	uintptr_t moduleBaseAddress;

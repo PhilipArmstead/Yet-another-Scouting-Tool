@@ -1,0 +1,9 @@
+-std=c17
+--target=x86_64-w64-windows-gnu
+--sysroot=C:/msys64/clang64
+-Isrc
+-DUNICODE
+-D_UNICODE
+-DWIN32_LEAN_AND_MEAN
+-DWINVER=0x0A00
+-D_WIN32_WINNT=0x0A00
