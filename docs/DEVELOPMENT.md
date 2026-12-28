@@ -50,8 +50,9 @@ The app keeps `options.yaml` and `yast.log` in `%LOCALAPPDATA%\YaST`.
   touches windows.
 - `src/app/cache.c` reads every player, club and nation when a save is loaded or moves on.
 - `src/app/ui` has the windows. `native-window.c` is what they share: scrolling, sizing, shortcuts and themes.
-  `canvas.c` does all the drawing, and has both palettes and the text styles. Buttons, edits and lists are real Windows
-  controls, for the keyboard and screen readers, that are drawn with the canvas.
+  `canvas.c` does the drawing, except for the text in edits, which Windows draws. It also has both palettes and the text
+  styles. Buttons, edits, drop-downs and the search results are real Windows controls, for the keyboard and screen
+  readers. The rows of the best XI and squad depth, and the roles in player info, are only drawn, so they need the mouse.
 - Positions and sizes are in units of 1/96 inch, whatever the screen's scale.
 - The tests of the windows (such as `tests/player-search.c`) save pictures of them if they are given a directory:
   `bin\relwithdebinfo\player-search-test.exe C:\some\directory`.

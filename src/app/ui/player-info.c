@@ -16,6 +16,7 @@
 #include <commctrl.h>
 #include <stdio.h>
 #include <windows.h>
+#include <windowsx.h>
 
 
 #define PADDING 24.f
@@ -29,6 +30,7 @@
 #define HEADING_HEIGHT 14.f
 #define ROW_HEIGHT 23.f
 #define ROLE_VALUE_GAP 12.f
+#define ROLE_HEIGHT 28.f
 
 typedef struct {
 	const char *name;
@@ -129,6 +131,8 @@ typedef struct {
 	HWND nameEdit; // read-only, so that the name can be selected and copied
 	HFONT nameFont;
 	Tips tips;
+	Role selectedRole; // ROLE_COUNT until one is clicked, for the best
+	Box firstRole;		 // where the last draw put it
 } PlayerInfo;
 
 static void getName(const Player *player, char *out, const size_t size) {
@@ -329,7 +333,7 @@ static float drawSectionHeading(const char *name, const float left, const float 
 	return ruleTop + 14.f;
 }
 
-/** The attributes are highlighted by how much they matter in the player's best role. */
+/** The attributes are highlighted by how much they matter in the selected role. */
 typedef struct {
 	float weights[ATTRIBUTE_COUNT];
 	float max;
@@ -375,20 +379,36 @@ static float drawAttributeColumn(
 	return y;
 }
 
+/** @returns the index in the player's ratings of the selected role, or of the best if they can't play that */
+static uint8_t getSelectedRating(const PlayerInfo *info) {
+	const Rating *ratings = info->snapshot->players[0].ratings;
+	for (uint8_t i = 0; i < ROLE_COUNT && ratings[i].value != CANNOT_PLAY_ROLE; ++i) {
+		if (ratings[i].role == info->selectedRole) {
+			return i;
+		}
+	}
+	return 0;
+}
+
 static float drawRoles(PlayerInfo *info, const Player *player, const float left, const float right, const float top) {
 	const Palette *palette = canvas_getPalette();
 	float y = drawSectionHeading("TOP ROLES", left, right, top) - 4.f;
+	info->firstRole = (Box){left - 4.f, y - 4.f, right + 4.f, y - 4.f + ROLE_HEIGHT};
+	const uint8_t selected = getSelectedRating(info);
 	for (uint8_t i = 0; i < ROLE_COUNT && player->ratings[i].value != CANNOT_PLAY_ROLE; ++i) {
 		char value[FORMATTER_RATING_PLAIN_SIZE];
 		formatter_formatRatingPlain(player->ratings[i].value, value);
 		const Box box = {left, y, right, y + 20.f};
+		if (i == selected) {
+			canvas_fillBox((Box){left - 4.f, y - 2.f, right + 4.f, y + 22.f}, 0.f, palette->roleSelected);
+		}
 		canvas_drawText(TEXT_HEADING, roleNames[player->ratings[i].role], box, ALIGN_LEFT, palette->text);
 		canvas_drawText(TEXT_HEADING, value, box, ALIGN_RIGHT, palette->role);
 		tips_add(
 			&info->tips,
 			box,
 			"Expected change in the team's goal difference per match, against a player with 10 in every attribute");
-		y += 28.f;
+		y += ROLE_HEIGHT;
 	}
 	return y;
 }
@@ -426,9 +446,10 @@ static void draw(NativeWindow *window, const float width) {
 	y += PANEL_HEIGHT + 17.f;
 
 	Highlights highlights = {0};
-	if (player->ratings[0].value != CANNOT_PLAY_ROLE) {
+	const Rating *selected = &player->ratings[getSelectedRating(info)];
+	if (selected->value != CANNOT_PLAY_ROLE) {
 		for (uint8_t i = 0; i < ATTRIBUTE_COUNT; ++i) {
-			highlights.weights[i] = getRoleWeight(player->ratings[0].role, i);
+			highlights.weights[i] = getRoleWeight(selected->role, i);
 			highlights.max = fmaxf(highlights.max, highlights.weights[i]);
 		}
 	}
@@ -505,19 +526,38 @@ static void applyFont(PlayerInfo *info) {
 	}
 }
 
+static void selectRole(PlayerInfo *info, const int x, const int y) {
+	const NativeWindow *window = &info->window;
+	const Rating *ratings = info->snapshot->players[0].ratings;
+	const float left = nativeWindow_toDips(window, x);
+	const float top = nativeWindow_toDips(window, y) + window->scroll;
+	Box box = info->firstRole;
+	for (uint8_t i = 0; i < ROLE_COUNT && ratings[i].value != CANNOT_PLAY_ROLE; ++i) {
+		if (left >= box.left && left < box.right && top >= box.top && top < box.bottom) {
+			info->selectedRole = ratings[i].role;
+			InvalidateRect(window->handle, NULL, FALSE);
+			return;
+		}
+		box.top += ROLE_HEIGHT;
+		box.bottom += ROLE_HEIGHT;
+	}
+}
+
 static bool handleMessage(
 	NativeWindow *window,
 	const UINT message,
 	const WPARAM wParam,
 	const LPARAM lParam,
 	LRESULT *result) {
-	(void)lParam;
 	switch (message) {
 		case WM_CTLCOLORSTATIC: { // the name; read-only edits count as static
 			const Palette *palette = canvas_getPalette();
 			*result = nativeWindow_colourEdit((HDC)wParam, palette->title, palette->card);
 			return true;
 		}
+		case WM_LBUTTONDOWN:
+			selectRole((PlayerInfo *)window, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+			return false; // the window still has to take the focus
 		case WM_DPICHANGED:
 			window->dpi = LOWORD(wParam);
 			applyFont((PlayerInfo *)window);
@@ -588,6 +628,7 @@ void ui_createPlayerInfoWindow(const Player *player) {
 		LOG_ERROR("Failed to allocate a player info window");
 		return;
 	}
+	info->selectedRole = ROLE_COUNT;
 	info->snapshot = playerSnapshot_createOne(player);
 	if (info->snapshot == NULL || !nativeWindow_create(&info->window, &playerInfoType)) {
 		destroy(&info->window);

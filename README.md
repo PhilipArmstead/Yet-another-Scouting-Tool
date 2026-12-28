@@ -75,7 +75,8 @@ deletes the file.
 ### Analyse players
 
 - See all the attributes for any player (including hidden and personality) as well as a rating for each role they can
-  play. The attributes that matter most in their best role are highlighted
+  play. The attributes that matter most in their best role are highlighted; click another role to highlight its
+  attributes instead
 - See how effective each striker is as an Advanced Forward (or a Pressing Forward on a support duty, who needs the same
   attributes), each defensive midfielder as a Defensive Midfielder on a
   support duty, each goalkeeper as a Sweeper Keeper on a defend duty, each centre-back as a Ball Playing Defender on a

@@ -15,6 +15,11 @@
 #include <windows.h>
 
 
+static bool isSelected(const Picture *picture, const RECT *role) {
+	const int y = (role->top + role->bottom) / 2;
+	return (picture->pixels[y * picture->width + role->left - 2] & 0xffffff) == canvas_getPalette()->roleSelected >> 8;
+}
+
 static HWND openWindowFor(Player player) {
 	player.height = 185;
 	player.weight = 78;
@@ -59,6 +64,35 @@ int main(const int argc, char **argv) {
 	CHECK(countPixels(&picture, palette->attributeMid) > 1000);
 	CHECK(countPixels(&picture, palette->rule) > 500);
 	CHECK(countPixels(&picture, palette->title) > 50); // the edit's text
+
+	// Clicking a role selects it and highlights its attributes; clicking it again changes nothing
+	uint8_t roleCount = 0;
+	Player vini = PLAYER_VINI;
+	getSortedRoleRatings(&vini);
+	while (roleCount < ROLE_COUNT && vini.ratings[roleCount].value != CANNOT_PLAY_ROLE) {
+		++roleCount;
+	}
+	CHECK(roleCount >= 2);
+	const int tipCount = (int)SendMessageW(tooltip, TTM_GETTOOLCOUNT, 0, 0);
+	TOOLINFOW best = {.cbSize = sizeof(best), .hwnd = window, .uId = (UINT_PTR)(tipCount - roleCount)};
+	TOOLINFOW worst = {.cbSize = sizeof(worst), .hwnd = window, .uId = (UINT_PTR)(tipCount - 1)};
+	wchar_t tip[112];
+	best.lpszText = worst.lpszText = tip;
+	CHECK(SendMessageW(tooltip, TTM_GETTOOLINFOW, 0, (LPARAM)&best));
+	CHECK(SendMessageW(tooltip, TTM_GETTOOLINFOW, 0, (LPARAM)&worst));
+	CHECK(isSelected(&picture, &best.rect) && !isSelected(&picture, &worst.rect));
+	const LPARAM onWorst = MAKELPARAM(worst.rect.left + 5, (worst.rect.top + worst.rect.bottom) / 2);
+	SendMessageW(window, WM_LBUTTONDOWN, MK_LBUTTON, onWorst);
+	Picture clicked = takePicture(window);
+	savePicture(&clicked, directory, "role-clicked");
+	CHECK(!isSelected(&clicked, &best.rect) && isSelected(&clicked, &worst.rect));
+	const size_t attributesSize = (size_t)(picture.width * (best.rect.top - 10)) * sizeof(*picture.pixels);
+	CHECK(memcmp(picture.pixels, clicked.pixels, attributesSize) != 0);
+	freePicture(&picture);
+	SendMessageW(window, WM_LBUTTONDOWN, MK_LBUTTON, onWorst);
+	picture = takePicture(window);
+	CHECK(memcmp(picture.pixels, clicked.pixels, (size_t)(picture.width * picture.height) * sizeof(*picture.pixels)) == 0);
+	freePicture(&clicked);
 	freePicture(&picture);
 
 	// The cache's new copy of the player replaces the window's
@@ -73,6 +107,9 @@ int main(const int argc, char **argv) {
 	playerLookup_destroy(&lookup);
 	GetWindowTextW(edit, text, ARRAYSIZE(text));
 	CHECK(wcscmp(text, L"Somebody Else") == 0);
+	picture = takePicture(window);
+	CHECK(isSelected(&picture, &worst.rect)); // the selected role stays selected
+	freePicture(&picture);
 
 	// Too short for its content, it scrolls: the name moves up, and the end is the end
 	RECT before;

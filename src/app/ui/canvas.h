@@ -88,6 +88,7 @@ typedef struct {
 	Colour currentAbility;
 	Colour potentialAbility;
 	Colour role;
+	Colour roleSelected;
 	Colour learnerFill;
 	Colour learnerBorder;
 	Colour learnerText;

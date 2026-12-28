@@ -59,7 +59,6 @@ PlayerSnapshot *playerSnapshot_createOne(const Player *player) {
 	return snapshot;
 }
 
-// Signature matches GDestroyNotify so a window can own its snapshot directly.
 void playerSnapshot_free(void *snapshot) {
 	PlayerSnapshot *self = snapshot;
 	if (self == NULL) {
