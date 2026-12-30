@@ -8,6 +8,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $Root = Split-Path -Parent $PSScriptRoot
+$OutDir = Join-Path $Root 'bin'
 
 # The MSYS2 CLANG64 toolchain goes first, ahead of any other clang (e.g. an MSVC-targeting LLVM).
 # shortcut: assumes MSYS2's default install location, derive it if someone installs it elsewhere.
@@ -18,23 +19,13 @@ $Warnings = @(
 	'-Wall', '-Werror', '-Wextra', '-Wpedantic', '-Wshadow', '-Wstrict-prototypes',
 	'-Wmissing-prototypes', '-Wconversion', '-Wno-sign-conversion', '-Wno-missing-field-initializers'
 )
+$Optimise = @('-O3')
 $Defines = @(
 	'-DUNICODE', '-D_UNICODE', '-DWIN32_LEAN_AND_MEAN', '-DWINVER=0x0A00', '-D_WIN32_WINNT=0x0A00'
 )
 $Libraries = @(
 	'-luser32', '-lgdi32', '-lcomctl32', '-ldwmapi', '-ld2d1', '-ldwrite', '-lwindowscodecs', '-lole32', '-luuid', '-lnormaliz', '-luxtheme'
 )
-
-# The compiler flags of a build mode; exits with a usage message for an unknown one.
-function Get-BuildFlags([string]$Mode, [string]$Script) {
-	switch ($Mode) {
-		'relwithdebinfo' { return @('-O3', '-g') }
-		'release' { return @('-O3') }
-		'debug' { return @('-O0', '-g', '-DDEBUG') }
-	}
-	[Console]::Error.WriteLine("usage: $Script [relwithdebinfo|release|debug]")
-	exit 2
-}
 
 # Every .c file under the directory (relative to the repository root).
 function Get-Sources([string]$Directory) {

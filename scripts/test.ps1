@@ -1,18 +1,16 @@
 # SPDX-FileCopyrightText: © 2026 Phil Armstead <philarmstead@mailbox.org>
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Builds the tests into bin\{mode}\ and runs them.
-# Usage: test.ps1 [relwithdebinfo|release|debug], defaulting to relwithdebinfo.
+# Builds the tests into bin\ and runs them.
+# Usage: test.ps1 [release], which is the only mode.
 
-param([string]$Mode = 'relwithdebinfo')
+param([ValidateSet('release')][string]$Mode = 'release')
 
 . "$PSScriptRoot\common.ps1"
 
-$flags = Get-BuildFlags $Mode 'test.ps1'
-$outDir = Join-Path $Root "bin\$Mode"
-$objDir = Join-Path $outDir 'obj\test'
+$objDir = Join-Path $OutDir 'obj\test'
 New-Item -ItemType Directory -Force $objDir | Out-Null
-$compile = @('-std=c17') + $flags + $Warnings + $Defines + "-I$Root\src"
+$compile = @('-std=c17') + $Optimise + $Warnings + $Defines + "-I$Root\src"
 
 # What every native window needs
 $window = @(
@@ -48,7 +46,7 @@ $null = Invoke-Compiler $sources $compile $objDir
 $resources = New-ResourceObject $objDir
 $failed = @()
 foreach ($name in $tests.Keys) {
-	$exe = Join-Path $outDir "$name-test.exe"
+	$exe = Join-Path $OutDir "$name-test.exe"
 	$objects = @("tests-$name.o") + @($tests[$name] | ForEach-Object { "src-$_" -replace '\\', '-' -replace '\.c$', '.o' })
 	Invoke-Native 'clang' (@($objects | ForEach-Object { Join-Path $objDir $_ }) + $resources + @('-o', $exe) + $Libraries)
 	& $exe

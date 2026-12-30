@@ -23,17 +23,15 @@ CLANG64 has no clang-tidy, so `tidy.ps1` uses the first one on `PATH`, such as t
 The scripts run in Windows PowerShell 5.1 or PowerShell 7, from any folder:
 
 ```powershell
-.\scripts\build.ps1            # builds bin\relwithdebinfo\YaST.exe
-.\scripts\build.ps1 release    # small, and without a console window: the one to give to people
-.\scripts\build.ps1 debug      # not optimised, and logs more
-.\scripts\test.ps1             # builds and runs the tests; takes the same modes
+.\scripts\build.ps1            # builds bin\YaST.exe, which has no console window
+.\scripts\test.ps1             # builds the tests into bin\ and runs them
 .\scripts\format.ps1           # formats src\ and tests\ in place, or only checks them with --check
 .\scripts\tidy.ps1 [file...]   # runs clang-tidy
 ```
 
 If PowerShell refuses to run them, use `powershell -ExecutionPolicy Bypass -File scripts\build.ps1`.
 
-`bin\release\YaST.exe` is all there is to a release: it contains its icon, its manifest and the flags. It isn't signed,
+`bin\YaST.exe` is all there is to a release: it contains its icon, its manifest and the flags. It isn't signed,
 so SmartScreen may warn about it the first time it runs.
 
 ## Running
@@ -56,7 +54,7 @@ The app keeps `options.yaml`, `yast.log` and a `career-*.csv` for each career wi
   readers. The rows of the best XI and squad depth, and the roles in player info, are only drawn, so they need the mouse.
 - Positions and sizes are in units of 1/96 inch, whatever the screen's scale.
 - The tests of the windows (such as `tests/player-search.c`) save pictures of them if they are given a directory:
-  `bin\relwithdebinfo\player-search-test.exe C:\some\directory`.
+  `bin\player-search-test.exe C:\some\directory`.
 - The version is in `src/app/version.h`.
 - The icon is drawn once, in `assets/branding/yast.svg`. After changing it, run `assets/branding/generate.sh`, which
   needs `rsvg-convert` and `python3`, and commit the results.
