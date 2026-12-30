@@ -3,7 +3,9 @@
 
 #include "cache.h"
 #include "app/config.h"
+#include "app/favourites.h"
 #include "app/helpers/formatter.h"
+#include "app/helpers/game.h"
 #include "app/helpers/interest.h"
 #include "app/helpers/ratings.h"
 #include "app/injury-names.h"
@@ -51,6 +53,8 @@ static SRWLOCK clubsLock = SRWLOCK_INIT;
 // Filled by the player workers and swapped into gameContext once the last of them finishes.
 static Player *stagingPlayers = NULL;
 static uint64_t stagingPlayerCount = 0;
+
+static Career stagingCareer; // the one that was loaded when the run started
 
 typedef struct {
 	Nation *nations;
@@ -513,6 +517,7 @@ void cache_run(void) {
 
 	// The workers compare what they read with the user's club
 	manager_readClub(&gameContext.managedClub);
+	stagingCareer = game_getCareer(&processContext);
 
 	// Prepare player array for multithreaded writing
 #ifndef MOCKS_MODE
@@ -581,6 +586,13 @@ static void onWorkerComplete(void *userData) {
 	char bufferStatus[32];
 	snprintf(bufferStatus, sizeof(bufferStatus), "%s players cached", buffer);
 	ui_setCurrentStatus(bufferStatus);
+
+	const Career career = game_getCareer(&processContext);
+	favourites_open(career);
+	// If another career was loaded during the run, these may be the previous one's players
+	if (career.id == stagingCareer.id && career.created == stagingCareer.created) {
+		favourites_update();
+	}
 
 	invalidatePlayerTable();
 	ui_rebindPlayerWindows();

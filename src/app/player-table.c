@@ -3,6 +3,7 @@
 
 #include "player-table.h"
 #include "app/entities.h"
+#include "app/favourites.h"
 #include "app/helpers/development.h"
 #include "app/helpers/formatter.h"
 #include "app/helpers/interest.h"
@@ -26,6 +27,8 @@
 #define CELL_PADDING 8.f
 #define CELL_LENGTH 128
 
+#define STAR_SIZE 16.f
+#define STAR_COLOUR 0xf2b01eff
 #define FLAG_LEFT 6.f
 #define FLAG_SIZE 16.f
 #define FLAG_PITCH 18.f
@@ -33,6 +36,7 @@
 #define BADGE_COUNT 3
 
 typedef enum {
+	COLUMN_FAVOURITE,
 	COLUMN_NATIONALITIES,
 	COLUMN_NAME,
 	COLUMN_AGE,
@@ -60,6 +64,7 @@ static const struct {
 	TextAlign align;
 	bool isSortable;
 } columns[COLUMN_COUNT] = {
+	[COLUMN_FAVOURITE] = {"", 36.f, ALIGN_CENTRE, false},
 	[COLUMN_NATIONALITIES] = {"", 80.f, ALIGN_LEFT, false},
 	[COLUMN_NAME] = {"Name", 170.f, ALIGN_LEFT, true},
 	[COLUMN_AGE] = {"Age", 62.f, ALIGN_CENTRE, true},
@@ -153,6 +158,9 @@ static void formatNumber(const int64_t value, char out[CELL_LENGTH]) {
 static void formatCell(const Player *player, const Column column, char out[CELL_LENGTH]) {
 	out[0] = '\0';
 	switch (column) {
+		case COLUMN_FAVOURITE:
+			snprintf(out, CELL_LENGTH, "%s", favourites_contains(player->uid) ? "Favourite" : "Not a favourite");
+			break;
 		case COLUMN_NATIONALITIES:
 			for (uint8_t i = 0; i < ARRAYSIZE(player->nationality); ++i) {
 				const Nation *nation = entities_getNation(player->nationality[i]);
@@ -399,6 +407,16 @@ static void drawCell(const Player *player, const Column column, const Box cell, 
 	}
 
 	const Palette *palette = canvas_getPalette();
+	if (column == COLUMN_FAVOURITE) {
+		const float x = (cell.left + cell.right - STAR_SIZE) / 2.f;
+		const float y = (cell.top + cell.bottom - STAR_SIZE) / 2.f;
+		if (favourites_contains(player->uid)) {
+			canvas_drawIcon(ICON_STAR, x, y, STAR_COLOUR);
+		} else {
+			canvas_strokeIcon(ICON_STAR, x, y, 1.f, isSelected ? 0xffffffff : palette->separator);
+		}
+		return;
+	}
 	if (column == COLUMN_STATUS) {
 		const char *icons[BADGE_COUNT];
 		const char *meanings[BADGE_COUNT];
@@ -524,9 +542,16 @@ static void showTip(const RECT place, const char *text) {
 static void updateTip(const POINT mouse, const int row) {
 	const Player *player = getPlayer(row);
 	const float scale = (float)table.dpi / 96.f;
+	const RECT star = getColumnPlace(COLUMN_FAVOURITE);
 	const RECT flags = getColumnPlace(COLUMN_NATIONALITIES);
 	const RECT status = getColumnPlace(COLUMN_STATUS);
 	RECT place = getRowPlace(row);
+	if (player != NULL && mouse.x >= star.left && mouse.x < star.right) {
+		place.left = star.left;
+		place.right = star.right;
+		showTip(place, favourites_contains(player->uid) ? "Remove from favourites" : "Add to favourites");
+		return;
+	}
 	if (player != NULL && mouse.x >= flags.left && mouse.x < flags.right) {
 		int index = (int)floorf(((float)(mouse.x - flags.left) / scale - FLAG_LEFT) / FLAG_PITCH);
 		place.left = flags.left + (int)lroundf((FLAG_LEFT + FLAG_PITCH * (float)index) * scale);
@@ -579,6 +604,28 @@ static void updateHover(void) {
 	updateTip(hit.pt, row);
 }
 
+static void toggleFavourite(const int row) {
+	const Player *player = getPlayer(row);
+	if (player == NULL) {
+		return;
+	}
+	if (!favourites_toggle(player)) {
+		ui_setCurrentStatus("Could not save the change to your favourites");
+		return;
+	}
+	redrawRow(row);
+	table.tipPlace = (RECT){.left = -1}; // its text has changed
+	updateHover();
+}
+
+/** @returns the row whose star is at the point, or -1 */
+static int getStarRow(const POINT point) {
+	const RECT star = getColumnPlace(COLUMN_FAVOURITE);
+	LVHITTESTINFO hit = {.pt = point};
+	const int row = (int)SendMessageW(table.list, LVM_HITTEST, 0, (LPARAM)&hit);
+	return point.x >= star.left && point.x < star.right ? row : -1;
+}
+
 // Messages
 
 static LRESULT CALLBACK handleListMessage(
@@ -606,8 +653,24 @@ static LRESULT CALLBACK handleListMessage(
 			return 0;
 		}
 		case WM_CHAR: return 0; // would look for a row by its text
+		case WM_LBUTTONDOWN:
+		case WM_LBUTTONDBLCLK: {
+			const int row = getStarRow((POINT){GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)});
+			if (row >= 0) { // the row is neither selected nor opened
+				SetFocus(list);
+				toggleFavourite(row);
+				return 0;
+			}
+			break;
+		}
 		case WM_KEYDOWN:
 		case WM_SYSKEYDOWN: {
+			if (wParam == VK_SPACE && message == WM_KEYDOWN) {
+				if (!(lParam & (1 << 30))) { // not when it's held down
+					toggleFavourite((int)SendMessageW(list, LVM_GETNEXTITEM, (WPARAM)-1, LVNI_SELECTED));
+				}
+				return 0;
+			}
 			const bool isForList = (wParam >= VK_PRIOR && wParam <= VK_DOWN); // with End, Home and the arrows
 			if (!isForList && nativeWindow_handleKey(GetParent(list), wParam)) {
 				return 0;

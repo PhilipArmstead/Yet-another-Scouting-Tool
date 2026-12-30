@@ -37,5 +37,6 @@ PlayerSnapshot *playerSnapshot_createOne(const Player *player);
 void playerSnapshot_free(void *snapshot);
 
 bool playerLookup_build(PlayerLookup *out);
+const Player *playerLookup_find(const PlayerLookup *lookup, uint32_t uid);
 void playerLookup_destroy(PlayerLookup *lookup);
 void playerSnapshot_refresh(PlayerSnapshot *snapshot, const PlayerLookup *lookup);

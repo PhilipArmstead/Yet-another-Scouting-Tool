@@ -46,6 +46,9 @@ bool platform_getDataPath(const wchar_t *fileName, wchar_t path[PLATFORM_PATH_LE
 /** Copies a file next to the app, which is where it used to keep them, unless `path` already exists. */
 bool platform_copyFromExecutableDirectory(const wchar_t *fileName, const wchar_t *path);
 
+/** Puts the file at `from` in place of the one at `to`, which is left as it was if that fails. */
+bool platform_replaceFile(const wchar_t *from, const wchar_t *to);
+
 /** @returns when the file was last written to, in no particular unit, or 0 if it can't be found */
 uint64_t platform_getModifiedTime(const wchar_t *path);
 

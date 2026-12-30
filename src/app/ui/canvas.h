@@ -111,6 +111,7 @@ void canvas_strokeBox(Box box, float radius, Colour colour);
 void canvas_strokeCircle(float x, float y, float radius, float thickness, Colour colour);
 void canvas_drawText(TextStyle style, const char *text, Box box, TextAlign align, Colour colour);
 void canvas_drawIcon(IconId id, float x, float y, Colour colour);
+void canvas_strokeIcon(IconId id, float x, float y, float thickness, Colour colour);
 void canvas_drawFlag(const char *nationCode, float x, float y, float size);
 
 float canvas_measureText(TextStyle style, const char *text);

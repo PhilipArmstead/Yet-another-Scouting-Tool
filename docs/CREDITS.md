@@ -19,6 +19,9 @@ grateful to the hardworking people who make these so I don't have to.
 - [Football](https://www.svgrepo.com/svg/475619/football-2) provided by
   svgrepo.com \[[CC Attribution licence](https://www.svgrepo.com/page/licensing/#CC%20Attribution)\]
 	- This has been recoloured
+- [Star](https://www.svgrepo.com/svg/526669/star) by [Solar Icons](https://www.svgrepo.com/author/Solar%20Icons/), provided
+  by svgrepo.com \[[CC Attribution licence](https://www.svgrepo.com/page/licensing/#CC%20Attribution)\]
+	- This has been recoloured, and is filled in when it's on
 - [252 country flags](https://en.wikipedia.org/wiki/List_of_FIFA_country_codes) provided by
   Wikipedia \[Public Domain licence\]
 

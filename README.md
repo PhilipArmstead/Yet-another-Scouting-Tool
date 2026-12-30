@@ -72,6 +72,19 @@ deletes the file.
 	- "Won't talk" means he'd refuse to discuss it. Wages, his agent and your scouts' knowledge aren't counted
 	- It's blank for your own players, for loans of players without a club, and if you have no club
 
+### Follow your favourites
+
+- Click the star next to a player in the search results to make him a favourite, or select him and press Space
+	- This is separate from your shortlists in the game, which it doesn't change
+- The app saves a snapshot of each favourite when you add him, and then once a month in the game: his attributes, how
+  well he knows each position, CA and value. There's no way to view them in the app yet
+	- It can only do that while it's running with your save loaded. If you miss a few months, you get one snapshot for
+	  them
+	- Each career has its own favourites. Saves of the same career share them, and if you go back to an older save, new
+	  snapshots replace the ones after that date
+	- If you remove a player, his snapshots are deleted once six months have passed in the game. Add him again before then
+	  to keep them
+
 ### Analyse players
 
 - See all the attributes for any player (including hidden and personality) as well as a rating for each role they can

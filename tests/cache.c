@@ -46,6 +46,17 @@ void ui_rebindPlayerWindows(void) {
 }
 void playerTable_clear(void) {
 }
+Career game_getCareer(const ProcessContext *context) {
+	(void)context;
+	return (Career){.id = 1};
+}
+void favourites_open(const Career career) {
+	CHECK(career.id == 1);
+}
+void favourites_update(void) {
+	CHECK(GetCurrentThreadId() == mainThreadId);
+	CHECK(gameContext.playerCount == 900);
+}
 void searchHandler_doSearch(const bool resetScroll) {
 	(void)resetScroll;
 }

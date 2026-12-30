@@ -41,7 +41,7 @@ so SmartScreen may warn about it the first time it runs.
 Football Manager 24 must be running with a save loaded. To work on the app without the game, uncomment
 `#define MOCKS_MODE` in `src/app/config.h`: it then shows made-up players, and searches ignore the filters.
 
-The app keeps `options.yaml` and `yast.log` in `%LOCALAPPDATA%\YaST`.
+The app keeps `options.yaml`, `yast.log` and a `career-*.csv` for each career with favourites in `%LOCALAPPDATA%\YaST`.
 
 ## How it fits together
 
@@ -49,6 +49,7 @@ The app keeps `options.yaml` and `yast.log` in `%LOCALAPPDATA%\YaST`.
 - `src/platform` reads the game's memory and queues work from other threads on the main one. Only the main thread
   touches windows.
 - `src/app/cache.c` reads every player, club and nation when a save is loaded or moves on.
+- `src/app/favourites.c` keeps the favourites and their monthly snapshots, and describes the format of their files.
 - `src/app/ui` has the windows. `native-window.c` is what they share: scrolling, sizing, shortcuts and themes.
   `canvas.c` does the drawing, except for the text in edits, which Windows draws. It also has both palettes and the text
   styles. Buttons, edits, drop-downs and the search results are real Windows controls, for the keyboard and screen

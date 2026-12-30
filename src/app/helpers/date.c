@@ -86,3 +86,36 @@ DayMonthYearTime date_prettify(const DateTime dateTime) {
 
 	return dayMonthYearTime;
 }
+
+int date_compare(const Date a, const Date b) {
+	return a.year != b.year ? a.year - b.year : a.days - b.days;
+}
+
+Date date_addMonths(const Date date, const uint8_t months) {
+	static const uint16_t daysBefore[13] = {
+		0,
+		DAYS_BEFORE_FEBRUARY,
+		DAYS_BEFORE_MARCH,
+		DAYS_BEFORE_APRIL,
+		DAYS_BEFORE_MAY,
+		DAYS_BEFORE_JUNE,
+		DAYS_BEFORE_JULY,
+		DAYS_BEFORE_AUGUST,
+		DAYS_BEFORE_SEPTEMBER,
+		DAYS_BEFORE_OCTOBER,
+		DAYS_BEFORE_NOVEMBER,
+		DAYS_BEFORE_DECEMBER,
+		DAYS_BEFORE_DECEMBER + DAYS_IN_DECEMBER,
+	};
+	uint8_t month = 0;
+	while (month < 11 && date.days > daysBefore[month + 1]) {
+		++month;
+	}
+	const uint16_t day = date.days - daysBefore[month];
+	const uint8_t target = (month + months) % 12;
+	const uint16_t length = daysBefore[target + 1] - daysBefore[target];
+	return (Date){
+		.days = daysBefore[target] + (day < length ? day : length),
+		.year = date.year + (month + months) / 12,
+	};
+}

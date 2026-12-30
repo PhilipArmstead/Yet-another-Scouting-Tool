@@ -506,7 +506,8 @@ static ID2D1Geometry *getIconPath(const IconId id, const IconShape shape) {
 	return (ID2D1Geometry *)iconPaths[id];
 }
 
-void canvas_drawIcon(const IconId id, const float x, const float y, const Colour colour) {
+/** @param thickness - of its outline, or 0 to fill it */
+static void drawIcon(const IconId id, const float x, const float y, const float thickness, const Colour colour) {
 	if (target == NULL) {
 		return;
 	}
@@ -531,8 +532,20 @@ void canvas_drawIcon(const IconId id, const float x, const float y, const Colour
 		._32 = previous._32 + y + (float)shape.height * .5f - (bounds.top + height * .5f) * scale,
 	};
 	ID2D1RenderTarget_SetTransform(target, &transform);
-	ID2D1RenderTarget_FillGeometry(target, path, getBrush(colour), NULL);
+	if (thickness > 0.f) {
+		ID2D1RenderTarget_DrawGeometry(target, path, getBrush(colour), thickness / scale, NULL);
+	} else {
+		ID2D1RenderTarget_FillGeometry(target, path, getBrush(colour), NULL);
+	}
 	ID2D1RenderTarget_SetTransform(target, &previous);
+}
+
+void canvas_drawIcon(const IconId id, const float x, const float y, const Colour colour) {
+	drawIcon(id, x, y, 0.f, colour);
+}
+
+void canvas_strokeIcon(const IconId id, const float x, const float y, const float thickness, const Colour colour) {
+	drawIcon(id, x, y, thickness, colour);
 }
 
 // Shrinks the flag to its final size in screen pixels, which looks far smoother than Direct2D's own scaling

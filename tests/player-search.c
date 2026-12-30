@@ -9,6 +9,7 @@
 
 #include "app/ui/player-search.c"
 
+#include "app/favourites.h"
 #include "app/helpers/ratings.h"
 #include "platform/platform.h"
 
@@ -96,7 +97,7 @@ static int getNumber(const int row, const int column) {
 // The players are called "Player" and their index
 static const Player *getRowPlayer(const int row) {
 	char text[128];
-	getCell(row, 1, text);
+	getCell(row, 2, text);
 	return &gameContext.players[atoi(text + 7)];
 }
 
@@ -167,7 +168,7 @@ static void testFilters(void) {
 	press(VK_RETURN);
 	CHECK(getRowCount() > 0 && getRowCount() < PLAYER_COUNT);
 	for (int i = 0; i < getRowCount(); ++i) {
-		CHECK(getNumber(i, 2) <= 23 && getNumber(i, 4) >= 100);
+		CHECK(getNumber(i, 3) <= 23 && getNumber(i, 5) >= 100);
 	}
 	CHECK(isChipShown(1, "Age ≤ 23"));
 	CHECK(isChipShown(2, "CA ≥ 100"));
@@ -200,7 +201,7 @@ static void testFilters(void) {
 	CHECK(isChipShown(CHIP_POSITION + 1, "Pos: DL") && isChipShown(CHIP_POSITION + 13, "Pos: ST"));
 	char text[128];
 	for (int i = 0; i < getRowCount(); ++i) {
-		getCell(i, 3, text);
+		getCell(i, 4, text);
 		CHECK(strcmp(text, "DL/R") == 0 || strcmp(text, "ST") == 0);
 	}
 	SendMessageW(search.chips[CHIP_POSITION + 1], BM_CLICK, 0, 0);
@@ -284,8 +285,8 @@ static void testTable(void) {
 		CHECK(getRowPlayer(i - 1)->ratings[0].value >= getRowPlayer(i)->ratings[0].value);
 	}
 
-	clickHeader(2);
-	CHECK(getNumber(0, 2) == 15 && getNumber(getRowCount() - 1, 2) == 39);
+	clickHeader(3);
+	CHECK(getNumber(0, 3) == 15 && getNumber(getRowCount() - 1, 3) == 39);
 	for (int i = 1; i < getRowCount(); ++i) {
 		const Player *a = getRowPlayer(i - 1);
 		const Player *b = getRowPlayer(i);
@@ -296,14 +297,14 @@ static void testTable(void) {
 	LVITEMW item = {.stateMask = LVIS_SELECTED | LVIS_FOCUSED, .state = LVIS_SELECTED | LVIS_FOCUSED};
 	SendMessageW(list, LVM_SETITEMSTATE, 3, (LPARAM)&item);
 	const Player *selected = getRowPlayer(3);
-	clickHeader(2);
-	CHECK(getNumber(0, 2) == 39);
+	clickHeader(3);
+	CHECK(getNumber(0, 3) == 39);
 	const int row = (int)SendMessageW(list, LVM_GETNEXTITEM, (WPARAM)-1, LVNI_SELECTED);
 	CHECK(row > 100 && getRowPlayer(row) == selected);
 	CHECK(SendMessageW(list, LVM_GETTOPINDEX, 0, 0) == 0);
 
 	// Names ignore case, and accents only settle ties
-	clickHeader(1);
+	clickHeader(2);
 	static const char *const order[] = {"Abbott", "Ångström", "Muller", "Müller", "Silva", "smith", "Smithson", "Zola"};
 	size_t place = 0;
 	for (int i = 0; i < getRowCount(); ++i) {
@@ -314,7 +315,7 @@ static void testTable(void) {
 		CHECK(strcmp(surname, order[place]) == 0);
 	}
 
-	clickHeader(13); // the value can't be sorted by
+	clickHeader(14); // the value can't be sorted by
 	CHECK(strcmp(getRowPlayer(0)->surname, "Abbott") == 0);
 
 	// The latest sort still counts after another search
@@ -347,6 +348,56 @@ static void testTable(void) {
 	SendMessageW(search.clearAll, BM_CLICK, 0, 0);
 }
 
+static bool isStarred(const int row) {
+	char text[128];
+	getCell(row, 0, text);
+	CHECK(strcmp(text, "Favourite") == 0 || strcmp(text, "Not a favourite") == 0);
+	return strcmp(text, "Favourite") == 0;
+}
+
+static void testFavourites(void) {
+	SetFocus(search.numbers[0]);
+	press(VK_RETURN);
+	RECT place = {.left = LVIR_BOUNDS};
+	SendMessageW(list, LVM_GETITEMRECT, 1, (LPARAM)&place);
+	const LPARAM star = MAKELPARAM(18, (place.top + place.bottom) / 2);
+
+	// Nothing is starred while the career is unknown
+	SendMessageW(list, WM_LBUTTONDOWN, MK_LBUTTON, star);
+	CHECK(!isStarred(1));
+	favourites_open((Career){.id = 1, .created = 1});
+
+	// Clicking the star, however fast, neither selects the row nor opens the player
+	SendMessageW(list, WM_LBUTTONDOWN, MK_LBUTTON, star);
+	CHECK(isStarred(1) && !isStarred(0) && favourites_contains(getRowPlayer(1)->uid));
+	SendMessageW(list, WM_LBUTTONDBLCLK, MK_LBUTTON, star);
+	CHECK(!isStarred(1));
+	SendMessageW(list, WM_LBUTTONDOWN, MK_LBUTTON, star);
+	CHECK(isStarred(1));
+	CHECK(SendMessageW(list, LVM_GETNEXTITEM, (WPARAM)-1, LVNI_SELECTED) == -1);
+	CHECK(vector_length(gameContext.windows) == 1);
+
+	// Space does the same to the selected player, once however long it's held
+	const LVITEMW item = {.stateMask = LVIS_SELECTED | LVIS_FOCUSED, .state = LVIS_SELECTED | LVIS_FOCUSED};
+	SetFocus(list);
+	press(VK_SPACE);
+	SendMessageW(list, LVM_SETITEMSTATE, 3, (LPARAM)&item);
+	press(VK_SPACE);
+	SendMessageW(list, WM_KEYDOWN, VK_SPACE, 1 << 30);
+	CHECK(isStarred(3) && isStarred(1) && !isStarred(2));
+	SendMessageW(list, LVM_SETITEMSTATE, 4, (LPARAM)&item);
+	save("search-favourites");
+
+	// Stars follow their players
+	const uint32_t uid = getRowPlayer(1)->uid;
+	clickHeader(3);
+	for (int i = 0; i < getRowCount(); ++i) {
+		CHECK(isStarred(i) == favourites_contains(getRowPlayer(i)->uid));
+	}
+	CHECK(favourites_contains(uid));
+	SendMessageW(search.clearAll, BM_CLICK, 0, 0);
+}
+
 static void testKeys(void) {
 	// Tab goes round everything once and comes back
 	SetFocus(search.window.handle);
@@ -373,7 +424,7 @@ static void timeManyPlayers(void) {
 	Player *players = gameContext.players;
 	gameContext.players = createPlayers(MANY_PLAYERS);
 	gameContext.playerCount = MANY_PLAYERS;
-	static const int sortable[] = {1, 2, 4, 5, 6, 7, 9, 10, 11, 12};
+	static const int sortable[] = {2, 3, 5, 6, 7, 8, 10, 11, 12, 13};
 	for (size_t i = 0; i <= ARRAYSIZE(sortable) + 1; ++i) {
 		const int64_t start = platform_getMicroseconds();
 		if (i == 0 || i > ARRAYSIZE(sortable)) { // with one column to sort by, and then all of them
@@ -400,6 +451,13 @@ int main(const int argc, char **argv) {
 	SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 	CHECK(platform_initMainThread());
 
+	// The app's files go somewhere of their own, not among the user's
+	wchar_t root[MAX_PATH];
+	GetTempPathW(MAX_PATH - 40, root);
+	swprintf(root + wcslen(root), 40, L"yast-search-%lu", GetCurrentProcessId());
+	CHECK(CreateDirectoryW(root, NULL));
+	SetEnvironmentVariableW(L"LOCALAPPDATA", root);
+
 	Nation nations[] = {{.name = "Argentina", .code = "ARG"}, {.name = "Spain", .code = "ESP"}, {.name = "Albania", .code = "ALB"}};
 	Club clubs[] = {{.name = "Málaga Club de Fútbol", .shortName = "Málaga"}, {.name = "Real Betis", .shortName = "Betis"}};
 	gameContext.nations = nations;
@@ -425,6 +483,7 @@ int main(const int argc, char **argv) {
 	testFilters();
 	testSuggestions();
 	testTable();
+	testFavourites();
 	testKeys();
 
 	setTheme(true);
@@ -462,5 +521,9 @@ int main(const int argc, char **argv) {
 	drainMessages();
 
 	free(gameContext.players);
+	wchar_t path[PLATFORM_PATH_LENGTH];
+	CHECK(platform_getDataPath(L"career-00000001-00000001.csv", path) && DeleteFileW(path));
+	*wcsrchr(path, L'\\') = L'\0';
+	CHECK(RemoveDirectoryW(path) && RemoveDirectoryW(root));
 	return failures;
 }

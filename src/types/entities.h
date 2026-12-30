@@ -110,6 +110,12 @@ typedef struct {
 	uint16_t year;
 } Date;
 
+/** Tells one career from another. Every save of the same career has the same one. */
+typedef struct {
+	uint32_t id;			// 0 if unknown
+	uint32_t created; // the real date and time it was started, packed the way the game does
+} Career;
+
 /**
  * Injury names are read straight out of the game and repeat across thousands of players, so they
  * are interned once and referenced by index. Index 0 is the empty string, i.e. "no name".

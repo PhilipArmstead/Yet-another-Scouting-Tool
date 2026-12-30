@@ -26,6 +26,9 @@ $tests = [ordered]@{
 	'interest' = @('app\helpers\interest.c')
 	'text' = @('app\helpers\text.c')
 	'player' = @('app\player.c', 'app\injury-names.c', 'app\helpers\game.c', 'app\helpers\ratings.c')
+	'favourites' = @(
+		'app\favourites.c', 'app\player-snapshot.c', 'app\helpers\date.c', 'core\logger.c', 'platform\windows.c'
+	)
 	'options' = @('app\options.c', 'app\helpers\formatter.c', 'core\logger.c', 'platform\windows.c')
 	'cache' = @( # tests\cache.c includes cache.c itself
 		'app\injury-names.c', 'app\helpers\formatter.c', 'app\helpers\ratings.c', 'core\logger.c',

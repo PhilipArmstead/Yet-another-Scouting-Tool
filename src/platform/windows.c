@@ -240,6 +240,10 @@ bool platform_getDataPath(const wchar_t *fileName, wchar_t path[PLATFORM_PATH_LE
 	return true;
 }
 
+bool platform_replaceFile(const wchar_t *from, const wchar_t *to) {
+	return MoveFileExW(from, to, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+}
+
 bool platform_copyFromExecutableDirectory(const wchar_t *fileName, const wchar_t *path) {
 	wchar_t source[PLATFORM_PATH_LENGTH];
 	const DWORD length = GetModuleFileNameW(NULL, source, PLATFORM_PATH_LENGTH);

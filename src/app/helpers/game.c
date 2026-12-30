@@ -60,6 +60,24 @@ void game_getVersion(const ProcessContext *context, char *versionBuffer, const u
 #endif
 }
 
+// Assumes valid ProcessContext
+Career game_getCareer(const ProcessContext *context) {
+#ifndef MOCKS_MODE
+	uint8_t bytes[8];
+	readFromMemory(context->handle, context->moduleBaseAddress + GAME_VERSION_PTR_BASE, 8, bytes);
+	const uint64_t address = hexBytesToInt(bytes, 8);
+	if (address == 0) {
+		return (Career){0};
+	}
+	readFromMemory(context->handle, address + GAME_VERSION_OFFSET_CAREER_ID, 4, bytes);
+	readFromMemory(context->handle, address + GAME_VERSION_OFFSET_CAREER_CREATED, 4, bytes + 4);
+	return (Career){.id = (uint32_t)hexBytesToInt(bytes, 4), .created = (uint32_t)hexBytesToInt(bytes + 4, 4)};
+#else
+	(void)context;
+	return (Career){.id = 1, .created = 1};
+#endif
+}
+
 // This serves two purposes:
 //  1. If we can see the key, we have a save loaded (if not, we don't, or the game isn't running)
 //  2. The key will change between loads, invalidating our cache
