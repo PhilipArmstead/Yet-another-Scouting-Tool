@@ -107,7 +107,8 @@ deletes the file.
 
 ### Analyse a squad
 
-- Assemble the best XI from all players in search results, for a given formation, based on player role ratings
+- Assemble the best XI from all players in search results, for a given formation, based on player role ratings. Click the "x" by
+  a player to see who would take their place
 - View squad depth, outlining the strength of your options in each position
 - Wing-backs and wide and central midfielders have no role yet, so the best XI leaves those slots empty and squad
   depth leaves those positions out

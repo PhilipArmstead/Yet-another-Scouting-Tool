@@ -10,6 +10,7 @@
 #include "app/maths.h"
 #include "app/player.h"
 #include "app/ui.h"
+#include "app/ui/button.h"
 #include "app/ui/canvas.h"
 #include "app/ui/dropdown.h"
 #include "app/ui/native-window.h"
@@ -29,12 +30,15 @@
 #define FORMATION_WIDTH 160.f
 #define FORMATION_HEIGHT 34.f
 #define TABLE_TOP 159.f
-#define TABLE_WIDTH 350.f
+#define TABLE_WIDTH 378.f
 #define ROW_HEIGHT 45.f
 #define NAME_LEFT 98.f
 #define NAME_WIDTH 140.f		 // that the rest of the layout leaves room for
 #define MAX_NAME_WIDTH 210.f // longer ones end in "..."
 #define ICON_SIZE 16.f
+#define CROSS_COLUMN_WIDTH 28.f
+#define CROSS_BUTTON_SIZE 24.f
+#define CROSS_SIZE 10.f
 #define FILTERS_WIDTH 251.f
 #define FILTERS_RIGHT 40.f
 #define MAX_SPINNER_LEFT 139.f // within the filters
@@ -42,11 +46,24 @@
 #define CONDITION_TOP 218.f
 #define EXCLUDE_TOP 269.f
 #define EXCLUDE_HEIGHT 26.f
-#define CONTENT_WIDTH 701.f
+#define EXCLUDED_TOP 311.f
+#define CHIPS_TOP 377.f
+#define CHIP_HEIGHT 34.f
+#define CHIP_GAP 5.f
+#define CONTENT_WIDTH 729.f
 #define CONTENT_HEIGHT 714.f
 #define EXCLUDE_TEXT "Exclude injured?"
+#define BUTTON_TEXT_SIZE 64 // the most that a button shows
+
+enum {
+	ID_FORMATION = 1,
+	ID_EXCLUDE_INJURED,
+	ID_EXCLUDE,																			 // one for each row
+	ID_CHIP = ID_EXCLUDE + FORMATION_POSITION_COUNT, // one for each excluded player
+};
 
 typedef struct {
+	const bool *isExcluded; // for each player
 	uint16_t minCondition;
 	uint16_t maxCondition;
 	uint8_t minAge;
@@ -70,6 +87,10 @@ typedef struct {
 	HWND formationDropdown;
 	Spinner spinners[SPINNER_COUNT];
 	HWND excludeInjured;
+	HWND excludeButtons[FORMATION_POSITION_COUNT];
+	HWND *chips;				// a vector with one for each excluded player, then any hidden spares
+	uint32_t *excluded; // a vector of indices into the snapshot, in the order they were excluded
+	bool *isExcluded;		// the same, for each player in the snapshot
 	HFONT font;
 	Tips tips;
 	Formation formation;
@@ -289,6 +310,7 @@ static void assignFormation(
 			const Player *player = &players[j];
 
 			if (
+				filters.isExcluded[j] ||
 				player->age < filters.minAge ||
 				player->age > filters.maxAge ||
 				player->condition < filters.minCondition ||
@@ -381,6 +403,7 @@ static void updateRows(BestEleven *eleven) {
 
 	const Spinner *spinners = eleven->spinners;
 	const BestElevenFilters filters = {
+		.isExcluded = eleven->isExcluded,
 		.excludeInjured = toggle_isChecked(eleven->excludeInjured),
 		.minAge = (uint8_t)spinners[SPINNER_MIN_AGE].value,
 		.maxAge = (uint8_t)spinners[SPINNER_MAX_AGE].value,
@@ -406,6 +429,37 @@ static void updateRows(BestEleven *eleven) {
 		}
 	}
 	eleven->nameWidth = fminf(eleven->nameWidth, MAX_NAME_WIDTH);
+}
+
+/** Hides the button if `text` is NULL. */
+static void setButton(HWND button, const char *text) {
+	if (text != NULL) {
+		button_setText(button, text);
+	} else if (GetFocus() == button) {
+		SetFocus(GetParent(button));
+	}
+	ShowWindow(button, text != NULL ? SW_SHOWNA : SW_HIDE);
+}
+
+/** Matches the crosses to the rows, and the chips to the excluded players. */
+static void updateButtons(const BestEleven *eleven) {
+	char name[BUTTON_TEXT_SIZE];
+	for (uint8_t i = 0; i < FORMATION_POSITION_COUNT; ++i) {
+		const Player *player = eleven->rows[i].player;
+		char text[BUTTON_TEXT_SIZE] = "Exclude "; // only a cross is drawn, but screen readers say this
+		if (player != NULL) {
+			getName(player, name, sizeof(name));
+			strncat(text, name, sizeof(text) - strlen(text) - 1);
+		}
+		setButton(eleven->excludeButtons[i], player != NULL ? text : NULL);
+	}
+	for (uint64_t i = 0; i < vector_length(eleven->chips); ++i) {
+		const bool isUsed = i < vector_length(eleven->excluded);
+		if (isUsed) {
+			getName(&eleven->snapshot->players[eleven->excluded[i]], name, sizeof(name));
+		}
+		setButton(eleven->chips[i], isUsed ? name : NULL);
+	}
 }
 
 static float getContentWidth(const BestEleven *eleven) {
@@ -508,7 +562,8 @@ static void drawTable(BestEleven *eleven, const float width) {
 			ALIGN_CENTRE,
 			palette->separator);
 		if (eleven->rows[i].player != NULL) {
-			drawPlayer(eleven, &eleven->rows[i], box);
+			const Box cells = {box.left, box.top, box.right - CROSS_COLUMN_WIDTH, box.bottom};
+			drawPlayer(eleven, &eleven->rows[i], cells);
 			ratingTotal += eleven->rows[i].rating;
 			++playerCount;
 		}
@@ -517,7 +572,20 @@ static void drawTable(BestEleven *eleven, const float width) {
 	if (playerCount > 0) {
 		const Box box = getRowBox(eleven, width, FORMATION_POSITION_COUNT);
 		drawRowBackground(box, FORMATION_POSITION_COUNT);
-		drawAverage(ratingTotal / (float)playerCount, box);
+		const Box cells = {box.left, box.top, box.right - CROSS_COLUMN_WIDTH, box.bottom};
+		drawAverage(ratingTotal / (float)playerCount, cells);
+	}
+}
+
+static void drawExcludeButton(HWND button, const Box box) {
+	const Palette *palette = canvas_getPalette();
+	if (nativeWindow_isUnderMouse(button)) {
+		canvas_fillBox(box, 4.f, palette->buttonHover);
+	}
+	const float offset = (CROSS_BUTTON_SIZE - CROSS_SIZE) * .5f;
+	canvas_drawIcon(ICON_CLOSE, offset, offset, palette->separator);
+	if (button_isFocusShown(button)) {
+		canvas_strokeBox(box, 4.f, palette->focus);
 	}
 }
 
@@ -549,9 +617,15 @@ static void draw(NativeWindow *window, const float width) {
 	canvas_fillBox((Box){left, 166.f, right, 167.f}, 0.f, palette->controlBorder);
 	canvas_drawText(TEXT_LABEL, "Condition (%)", (Box){left, 183.f, right, 203.f}, ALIGN_LEFT, palette->text);
 	drawRange(eleven, SPINNER_MIN_CONDITION, left, CONDITION_TOP);
+	canvas_fillBox((Box){left, EXCLUDED_TOP, right, EXCLUDED_TOP + 1.f}, 0.f, palette->controlBorder);
+	const Box heading = {left, EXCLUDED_TOP + 17.f, right, EXCLUDED_TOP + 37.f};
+	canvas_drawText(TEXT_LABEL, "Excluded players", heading, ALIGN_LEFT, palette->text);
+	const Box help = {left, heading.bottom + 2.f, right, heading.bottom + 20.f};
+	canvas_drawText(TEXT_BODY, "Click a player to remove them from the list.", help, ALIGN_LEFT, palette->text);
 
 	window->contentWidth = getContentWidth(eleven);
-	window->contentHeight = CONTENT_HEIGHT;
+	const float chipsHeight = (float)vector_length(eleven->excluded) * (CHIP_HEIGHT + CHIP_GAP);
+	window->contentHeight = fmaxf(CONTENT_HEIGHT, CHIPS_TOP + chipsHeight + MARGIN);
 }
 
 static float getWidth(const BestEleven *eleven) {
@@ -570,7 +644,16 @@ static void arrange(NativeWindow *window) {
 	};
 	dropdown_place(eleven->formationDropdown, window, formation);
 
-	const float left = getFiltersLeft(eleven, getWidth(eleven));
+	const float windowWidth = getWidth(eleven);
+	for (uint8_t i = 0; i < FORMATION_POSITION_COUNT; ++i) {
+		const Box row = getRowBox(eleven, windowWidth, i);
+		const float crossLeft = row.right - CROSS_COLUMN_WIDTH;
+		const float top = row.top + floorf((ROW_HEIGHT - CROSS_BUTTON_SIZE) * .5f);
+		const Box cross = {crossLeft, top, crossLeft + CROSS_BUTTON_SIZE, top + CROSS_BUTTON_SIZE};
+		nativeWindow_placeControl(window, eleven->excludeButtons[i], cross);
+	}
+
+	const float left = getFiltersLeft(eleven, windowWidth);
 	for (uint8_t i = 0; i < SPINNER_COUNT; ++i) {
 		const float top = i < SPINNER_MIN_CONDITION ? AGE_TOP : CONDITION_TOP;
 		spinner_place(&eleven->spinners[i], window, left + (i % 2 ? MAX_SPINNER_LEFT : 0.f), top);
@@ -578,6 +661,11 @@ static void arrange(NativeWindow *window) {
 	const float width = toggle_measureCheckBox(EXCLUDE_TEXT, TEXT_LABEL);
 	const Box exclude = {left + 4.f, EXCLUDE_TOP, left + 4.f + width, EXCLUDE_TOP + EXCLUDE_HEIGHT};
 	nativeWindow_placeControl(window, eleven->excludeInjured, exclude);
+	for (uint64_t i = 0; i < vector_length(eleven->excluded); ++i) {
+		const float top = CHIPS_TOP + (float)i * (CHIP_HEIGHT + CHIP_GAP);
+		const float chipWidth = fminf(button_measure(eleven->chips[i]), FILTERS_WIDTH);
+		nativeWindow_placeControl(window, eleven->chips[i], (Box){left, top, left + chipWidth, top + CHIP_HEIGHT});
+	}
 	tips_place(&eleven->tips, window);
 }
 
@@ -594,7 +682,27 @@ static void applyFont(BestEleven *eleven) {
 
 static void update(BestEleven *eleven) {
 	updateRows(eleven);
+	updateButtons(eleven);
 	nativeWindow_refresh(&eleven->window);
+}
+
+static void excludePlayer(BestEleven *eleven, const Player *player) {
+	const uint32_t index = (uint32_t)(player - eleven->snapshot->players);
+	const uint64_t count = vector_length(eleven->excluded);
+	if (count == vector_length(eleven->chips)) {
+		HWND chip = button_create(eleven->window.handle, (WORD)(ID_CHIP + count), "", BUTTON_CHIP);
+		vector_push(eleven->chips, chip);
+	}
+	vector_push(eleven->excluded, index);
+	eleven->isExcluded[index] = true;
+	update(eleven);
+}
+
+static void includePlayer(BestEleven *eleven, const uint64_t chip) {
+	uint32_t index = eleven->excluded[chip];
+	vector_splice(eleven->excluded, chip, &index);
+	eleven->isExcluded[index] = false;
+	update(eleven);
 }
 
 static void updateSpinners(BestEleven *eleven) {
@@ -639,6 +747,13 @@ static bool handleMessage(
 				}
 			} else if (HIWORD(wParam) == EN_KILLFOCUS) {
 				updateSpinners(eleven);
+			} else if (HIWORD(wParam) == BN_CLICKED) {
+				const WORD id = LOWORD(wParam);
+				if (id >= ID_CHIP && id - ID_CHIP < vector_length(eleven->excluded)) {
+					includePlayer(eleven, id - ID_CHIP);
+				} else if (id >= ID_EXCLUDE && id < ID_CHIP && eleven->rows[id - ID_EXCLUDE].player != NULL) {
+					excludePlayer(eleven, eleven->rows[id - ID_EXCLUDE].player);
+				}
 			}
 			return true;
 		case WM_HSCROLL: updateSpinners(eleven); return true;
@@ -661,6 +776,9 @@ static void destroy(NativeWindow *window) {
 	if (eleven->font != NULL) {
 		DeleteObject(eleven->font);
 	}
+	vector_free(eleven->chips);
+	vector_free(eleven->excluded);
+	free(eleven->isExcluded);
 	playerSnapshot_free(eleven->snapshot);
 	free(eleven);
 }
@@ -694,23 +812,31 @@ void ui_createBestElevenWindow(void) {
 		return;
 	}
 	eleven->snapshot = playerSnapshot_create(playerIds, playerIds != NULL ? vector_length(playerIds) : 0);
-	if (eleven->snapshot == NULL || !nativeWindow_create(&eleven->window, &bestElevenType)) {
+	if (eleven->snapshot != NULL) {
+		eleven->isExcluded = calloc((size_t)eleven->snapshot->count + 1, sizeof(bool)); // never of nothing
+	}
+	if (eleven->isExcluded == NULL || !nativeWindow_create(&eleven->window, &bestElevenType)) {
 		destroy(&eleven->window);
 		return;
 	}
 
 	// In the order that Tab goes through them
 	HWND handle = eleven->window.handle;
-	eleven->formationDropdown = dropdown_create(handle, 1);
+	eleven->formationDropdown = dropdown_create(handle, ID_FORMATION);
 	spinner_create(&eleven->spinners[SPINNER_MIN_AGE], handle, 14, 50, 14);
 	spinner_create(&eleven->spinners[SPINNER_MAX_AGE], handle, 14, 50, 50);
 	spinner_create(&eleven->spinners[SPINNER_MIN_CONDITION], handle, 0, 100, 80);
 	spinner_create(&eleven->spinners[SPINNER_MAX_CONDITION], handle, 0, 100, 100);
-	eleven->excludeInjured = toggle_createCheckBox(handle, 2, EXCLUDE_TEXT, true, TEXT_LABEL);
+	eleven->excludeInjured = toggle_createCheckBox(handle, ID_EXCLUDE_INJURED, EXCLUDE_TEXT, true, TEXT_LABEL);
+	for (uint8_t i = 0; i < FORMATION_POSITION_COUNT; ++i) {
+		eleven->excludeButtons[i] = button_create(handle, ID_EXCLUDE + i, "", BUTTON_FLAT);
+		button_drawWith(eleven->excludeButtons[i], drawExcludeButton);
+	}
 	tips_create(&eleven->tips, &eleven->window);
 	applyFont(eleven);
 	updateFormations(eleven);
 	updateRows(eleven);
+	updateButtons(eleven);
 	nativeWindow_open(&eleven->window, WINDOW_BEST_XI);
 }
 

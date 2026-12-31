@@ -13,6 +13,8 @@
 #include <string.h>
 
 #define PLAYER_COUNT 24
+#define ID_EXCLUDE 3 // for the first row
+#define ID_CHIP 14	 // for the first excluded player
 
 static uint32_t openedPlayer = 0;
 
@@ -27,6 +29,15 @@ static uint32_t getPlayerInRow(const NativeWindow *window, const int row) {
 	const int y = nativeWindow_toPixels(window, 159.f + 45.f * (float)row + 20.f - window->scroll);
 	SendMessageW(window->handle, WM_LBUTTONDBLCLK, 0, MAKELPARAM(x, y));
 	return openedPlayer;
+}
+
+static void click(const NativeWindow *window, const int id) {
+	SendMessageW(GetDlgItem(window->handle, id), BM_CLICK, 0, 0);
+}
+
+static bool isShown(const NativeWindow *window, const int id) {
+	HWND control = GetDlgItem(window->handle, id);
+	return control != NULL && GetWindowLongW(control, GWL_STYLE) & WS_VISIBLE;
 }
 
 static void typeInto(HWND edit, const char *text) {
@@ -105,10 +116,10 @@ int main(const int argc, char **argv) {
 	CHECK(vector_length(gameContext.windows) == 1);
 	CHECK(gameContext.windows[0].type == WINDOW_BEST_XI);
 	NativeWindow *window = getNewestWindow();
-	CHECK(window->contentWidth == 701.f && window->contentHeight == 714.f);
+	CHECK(window->contentWidth == 729.f && window->contentHeight == 714.f);
 	RECT client;
 	GetClientRect(window->handle, &client);
-	CHECK(client.right == nativeWindow_toPixels(window, 701.f));
+	CHECK(client.right == nativeWindow_toPixels(window, 729.f));
 	const Picture picture = takePicture(window->handle);
 	savePicture(&picture, directory, "eleven-light");
 	CHECK(countPixels(&picture, canvas_getPalette()->rowAlternate) > 50000);
@@ -118,6 +129,46 @@ int main(const int argc, char **argv) {
 	CHECK(getPlayerInRow(window, 1) == 13);
 	CHECK(getPlayerInRow(window, 9) + getPlayerInRow(window, 10) == 21 + 22);
 	CHECK(getPlayerInRow(window, 11) == 0); // the average
+
+	// Excluding a player lets in the next best, until there is nobody left
+	CHECK(!isShown(window, ID_CHIP));
+	click(window, ID_EXCLUDE);
+	CHECK(getPlayerInRow(window, 0) == 1);
+	CHECK(isShown(window, ID_CHIP) && !isShown(window, ID_CHIP + 1));
+	SetFocus(GetDlgItem(window->handle, ID_EXCLUDE));
+	click(window, ID_EXCLUDE);
+	CHECK(getPlayerInRow(window, 0) == 0);
+	CHECK(!isShown(window, ID_EXCLUDE) && isShown(window, ID_EXCLUDE + 1));
+	CHECK(GetFocus() == window->handle);
+	CHECK(isShown(window, ID_CHIP + 1));
+	savePictureOf(window, directory, "eleven-excluded");
+
+	// Only in that window, and only until it closes
+	ui_createBestElevenWindow();
+	CHECK(getPlayerInRow(getNewestWindow(), 0) == 12);
+	CHECK(!isShown(getNewestWindow(), ID_CHIP));
+	DestroyWindow(getNewestWindow()->handle);
+
+	// Clicking an excluded player lets them back in, and the rest move up
+	click(window, ID_CHIP);
+	CHECK(getPlayerInRow(window, 0) == 12);
+	CHECK(isShown(window, ID_CHIP) && !isShown(window, ID_CHIP + 1));
+	click(window, ID_EXCLUDE);
+	CHECK(getPlayerInRow(window, 0) == 0); // the other goalkeeper is still excluded
+	click(window, ID_CHIP);
+	click(window, ID_CHIP);
+	CHECK(getPlayerInRow(window, 0) == 12 && !isShown(window, ID_CHIP));
+
+	// More than fit make the window's content taller
+	for (int i = 0; i < 11; ++i) {
+		click(window, ID_EXCLUDE + i);
+	}
+	CHECK(window->contentHeight > 714.f);
+	savePictureOf(window, directory, "eleven-many-excluded");
+	for (int i = 0; i < 11; ++i) {
+		click(window, ID_CHIP);
+	}
+	CHECK(window->contentHeight == 714.f && !isShown(window, ID_CHIP));
 
 	// Each filter lets somebody better in
 	HWND dropdown = GetDlgItem(window->handle, 1);
@@ -221,13 +272,17 @@ int main(const int argc, char **argv) {
 	strcpy(players[1].commonName, "Yamanalage Lakshitha Jayathunga");
 	PlayerLookup lookup;
 	CHECK(playerLookup_build(&lookup));
+	click(window, ID_EXCLUDE + 9);
+	const uint32_t striker = getPlayerInRow(window, 9);
 	setTheme(true);
 	ui_rebindBestElevenWindow(gameContext.windows[0], &lookup);
 	playerLookup_destroy(&lookup);
 	CHECK(getPlayerInRow(window, 1) == 2);
-	CHECK(window->contentWidth > 701.f);
+	CHECK(getPlayerInRow(window, 9) == striker && isShown(window, ID_CHIP)); // still excluded
+	CHECK(window->contentWidth > 729.f);
 	GetClientRect(window->handle, &client);
 	CHECK(nativeWindow_toDips(window, client.right) + 1.f >= window->contentWidth);
+	click(window, ID_EXCLUDE + 1); // for a chip with the long name
 	savePictureOf(window, directory, "eleven-dark");
 
 	const RECT larger = {.left = 0, .top = 0, .right = 1300, .bottom = 900};

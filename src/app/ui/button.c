@@ -98,6 +98,7 @@ static void draw(HWND button, const Box box) {
 		textBox.left += 9.f;
 		if (IsWindowEnabled(button)) {
 			const float left = box.right - 25.f;
+			textBox.right = left;
 			canvas_drawIcon(ICON_CLOSE, left, (box.bottom - CHIP_CROSS_SIZE) * .5f, palette->separator);
 		}
 	} else if (isHovered && style != BUTTON_LINK) {
